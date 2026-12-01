@@ -6,7 +6,7 @@ TikTok caption, but make the hook a pain the viewer recognises (see CLAUDE.md an
 
 | # | Search phrase (trend) | Angle for @tech_blogcorner (marketers, creators, small businesses) | Done |
 |---|---|---|---|
-| 1 | marketing ideas for business (84.2K, +1,000%) | 3 marketing ideas a small business can run this week, each with a simple AI shortcut | |
+| 1 | marketing ideas for business (84.2K, +1,000%) | 3 marketing ideas a small business can run this week, each with a simple AI shortcut | marketing-ideas-for-business |
 | 2 | social media growth tactics (3.16M, +200%) | The growth tactics that actually move a small account: hooks, sends/shares, consistency, one metric to watch | |
 | 3 | brand marketing ideas (10.4K, +1,000%) | Make people remember you: one brand idea (a signature promise, look or phrase) and how to repeat it in every ad | |
 | 4 | fundamentals of digital marketing (90.6K, +1,000%) | Digital marketing in 60 seconds: audience, offer, channel, measure, with one metaphor | |
