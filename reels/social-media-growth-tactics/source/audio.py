@@ -44,7 +44,7 @@ music = music + (pad * .5 + bl * .55 + arp) * side; music /= np.max(np.abs(music
 # sfx: whoosh + sub hit on each scene change, pops for list rows, tap for Follow
 sfx = np.zeros(N)
 _w=lambda k,p,n=0:[w['s'] for w in S[k]['words'] if w['w'].startswith(p)][n]
-starts = [S[k]['start'] - .12 for k in ['k2', 'f0', 'f1a', 'y1', 'r1', 'c1']]
+starts = [S[k]['start'] - .12 for k in ['k1', 'f0', 'f1a', 'y1', 'r1', 'c1']]
 for b in starts:
     l = int(.45 * sr); et = np.arange(l) / sr; x = rng.standard_normal(l); out = np.zeros(l); C = 9
     for j in range(C):
@@ -58,38 +58,37 @@ def tick(at, f=1500, g=.25):
 def wt(seg, pre):
     return next((w['s'] for w in S[seg]['words'] if w['w'].startswith(pre)), None)
 st0 = lambda k: S[k]['start'] - .18
-# PAIN: shovel thunk on every hole, a dull pop for "nothing"
+# PAIN: calendar ticks fill, flat views
+for k in range(14): tick(.1 + k * .13, 2000 + (k % 4) * 150, .07)
 hl2 = int(.5 * sr); ht2 = np.arange(hl2) / sr
 thud = np.sin(2 * np.pi * (60 * ht2 + 60 * (1 - np.exp(-ht2 * 25)) / 25)) * np.exp(-ht2 * 8)
-for k in range(int(S['k2']['start'] / 1.15)):
-    place(sfx, thud, k * 1.15 + .45, .22)
-    tick(k * 1.15 + .62, 900, .12)
-# POKE: coin ticks for every new ad, then sparkle for the gold
-kp = S['k1']['start'] - .12
-for k in range(6): tick(kp + k * .25, 3000, .14)
-e = wt('k1', 'every')
-for k in range(5): tick(e + k * .4, 2600, .1)
-g0 = wt('k2', 'gold')
-for k in range(10): tick(g0 + k * .07, 3200 + (k % 4) * 400, .12)
-tick(wt('k2', 'customers'), 2400, .25)
-# FIX
+place(sfx, thud, wt('p1', 'stuck'), .35)
+tick(wt('p2', 'three'), 2600, .3)
+# POKE: footsteps, plate clink, swipe away
+y0 = wt('k1', 'Your')
+for k in range(5): tick(y0 + k * .25, 700, .12)
+tick(wt('k1', 'table'), 3400, .25); tick(wt('k1', 'table') + .05, 4200, .18)
+sk = wt('k2', 'skip')
+for k in range(6): tick(sk + k * .03, 1200 - k * 120, .12)
+place(sfx, thud, wt('k2', 'stops'), .3)
+# FIX: signal cards pop
 th = wt('f0', 'three')
 for k in range(3): tick(th + k * .18, 2200 + k * 200, .2)
-q0 = wt('f1b', 'ten') - .2
-for k in range(10): tick(q0 + k * .12, 2000 + (k % 3) * 250, .08)
-tu = wt('f1b', 'turn')
-for k in range(10): tick(tu + k * .12, 2800, .08)
-tick(wt('f2b', 'happy'), 2400, .25); tick(wt('f2b', 'best'), 3000, .22)
-tick(wt('f3b', 'refer'), 2200, .25)
-gv = wt('f3b', 'give')
-for k in range(6): tick(gv + k * .2, 2000 + k * 150, .15)
-# PAYOFF
-m = wt('y1', 'month')
-for k in range(15): tick(m + k * .06, 2600, .06)
-tick(wt('y1', 'proof'), 3000, .25)
-for k in range(3): tick(wt('y1', 'customers') + k * .18, 2400, .2)
+tick(wt('f1b', 'problem'), 2600, .3)
+for pre in ['intro', 'logo', 'hello']:
+    c = wt('f1b', pre)
+    if c: tick(c, 900, .2)
+tick(wt('f2b', 'useful'), 2800, .3)
+pl = wt('f2b', 'People')
+for k in range(8): tick(pl + k * .14, 2400 + (k % 2) * 300, .1)
+sd = wt('f3b', 'send')
+for k in range(8): tick(sd + k * .16, 3000, .1)
+# PAYOFF: tables light up one by one
+for pre, d in [('finishes', 0), ('passes', .4), ('more', 0), ('more', .45)]:
+    c = wt('y1', pre)
+    if c: tick(c + d, 2600, .25); tick(c + d + .06, 3300, .16)
 # RECAP
-for pre in ['questions', 'words', 'friends']:
+for pre in ['Hook', 'One', 'Make']:
     c = wt('r1', pre)
     if c: tick(c, 2600, .22); tick(c + .06, 3300, .16)
 tick(S['c1']['start'] - .12 + 2.2, 2200, .35)
