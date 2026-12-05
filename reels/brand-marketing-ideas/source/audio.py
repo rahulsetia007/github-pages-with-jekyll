@@ -58,37 +58,41 @@ def tick(at, f=1500, g=.25):
 def wt(seg, pre):
     return next((w['s'] for w in S[seg]['words'] if w['w'].startswith(pre)), None)
 st0 = lambda k: S[k]['start'] - .18
-# PAIN: calendar ticks fill, flat views
-for k in range(14): tick(.1 + k * .13, 2000 + (k % 4) * 150, .07)
-hl2 = int(.5 * sr); ht2 = np.arange(hl2) / sr
-thud = np.sin(2 * np.pi * (60 * ht2 + 60 * (1 - np.exp(-ht2 * 25)) / 25)) * np.exp(-ht2 * 8)
-place(sfx, thud, wt('p1', 'stuck'), .35)
-tick(wt('p2', 'three'), 2600, .3)
-# POKE: footsteps, plate clink, swipe away
-y0 = wt('k1', 'Your')
-for k in range(5): tick(y0 + k * .25, 700, .12)
-tick(wt('k1', 'table'), 3400, .25); tick(wt('k1', 'table') + .05, 4200, .18)
-sk = wt('k2', 'skip')
-for k in range(6): tick(sk + k * .03, 1200 - k * 120, .12)
-place(sfx, thud, wt('k2', 'stops'), .3)
-# FIX: signal cards pop
+# original music-box style jingle (soft sines), used for the truck and the payoff
+def jingle(at, g=.35):
+    notes = [72, 76, 79, 76, 77, 74, 72, 79]
+    for k, m in enumerate(notes):
+        l = int(.32 * sr); et = np.arange(l) / sr
+        tone = (np.sin(2 * np.pi * midi(m) * et) + .3 * np.sin(4 * np.pi * midi(m) * et)) * np.exp(-et * 7)
+        place(sfx, tone, at + k * .2, g)
+# PAIN: cards pop, "who was that?" pops
+for k in range(5): tick(.1 + k * .15, 1700 + k * 120, .1)
+w0 = wt('p1', 'who')
+for k in range(5): tick(w0 - .1 + k * .12, 2400, .1)
+# POKE: truck jingle, smiles, counters reset
+jingle(wt('k1', 'jingle') - .2, .3)
+tick(wt('k1', 'know'), 2800, .2)
+z0 = wt('k2', 'every')
+for k in range(5):
+    tick(z0 + k * .55, 2000, .12); tick(z0 + k * .55 + .33, 600, .18)
+# FIX
+tick(wt('f0', 'Jenni') - .1, 2200, .2)
 th = wt('f0', 'three')
-for k in range(3): tick(th + k * .18, 2200 + k * 200, .2)
-tick(wt('f1b', 'problem'), 2600, .3)
-for pre in ['intro', 'logo', 'hello']:
+for k in range(3): tick(th + k * .15, 2200 + k * 200, .2)
+for pre in ['color', 'phrase', 'face']:
     c = wt('f1b', pre)
-    if c: tick(c, 900, .2)
-tick(wt('f2b', 'useful'), 2800, .3)
-pl = wt('f2b', 'People')
-for k in range(8): tick(pl + k * .14, 2400 + (k % 2) * 300, .1)
-sd = wt('f3b', 'send')
-for k in range(8): tick(sd + k * .16, 3000, .1)
-# PAYOFF: tables light up one by one
-for pre, d in [('finishes', 0), ('passes', .4), ('more', 0), ('more', .45)]:
-    c = wt('y1', pre)
-    if c: tick(c + d, 2600, .25); tick(c + d + .06, 3300, .16)
+    if c: tick(c - .15, 1900, .18)
+tick(wt('f1b', 'only'), 3000, .3)
+s0 = wt('f2b', 'Same')
+for k in range(5): tick(s0 + k * .45, 2600, .22)
+b0 = wt('f3a', 'bored')
+for k in range(6): tick(b0 - .2 + k * .25, 1500, .08)
+# PAYOFF: jingle again + counter
+jingle(wt('y1', 'know') - .1, .3)
+e0 = wt('y1', 'every')
+for k in range(8): tick(e0 + k * .18, 2200 + k * 100, .1)
 # RECAP
-for pre in ['Hook', 'One', 'Make']:
+for pre in ['Pick', 'Put', 'Keep']:
     c = wt('r1', pre)
     if c: tick(c, 2600, .22); tick(c + .06, 3300, .16)
 tick(S['c1']['start'] - .12 + 2.2, 2200, .35)
