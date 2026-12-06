@@ -1,0 +1,14 @@
+p1|Doing a bit of everything online, and nothing's working?|0.3
+p2|You might be skipping the fundamentals of digital marketing.|0.6
+k1|It's like fishing with random bait, in a random pond, hoping the right fish shows up.|0.3
+k2|You spend hours and money every week, and come home with an empty bucket.|0.6
+f0|Every good campaign answers three questions first.|0.5
+f1a|Question one. Who is the fish?|0.25
+f1b|Pick one customer. What do they want, and what keeps them up at night?|0.6
+f2a|Question two. What's the bait?|0.25
+f2b|Make an offer they actually want. A clear result, a fair price, and a reason to act now.|0.6
+f3a|Question three. Where's the pond?|0.25
+f3b|Go where they already spend time. Google, if they search for you. Instagram, if they scroll.|0.6
+y1|Now you fish in the right pond, with the right bait. And every week, you count your catch, and keep what works.|0.6
+r1|Who's the fish. What's the bait. Where's the pond. Then count your catch.|0.6
+c1|Send this to someone who's just starting out with digital marketing.|0.3
