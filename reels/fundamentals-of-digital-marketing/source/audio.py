@@ -65,34 +65,45 @@ def jingle(at, g=.35):
         l = int(.32 * sr); et = np.arange(l) / sr
         tone = (np.sin(2 * np.pi * midi(m) * et) + .3 * np.sin(4 * np.pi * midi(m) * et)) * np.exp(-et * 7)
         place(sfx, tone, at + k * .2, g)
-# PAIN: cards pop, "who was that?" pops
-for k in range(5): tick(.1 + k * .15, 1700 + k * 120, .1)
-w0 = wt('p1', 'who')
-for k in range(5): tick(w0 - .1 + k * .12, 2400, .1)
-# POKE: truck jingle, smiles, counters reset
-jingle(wt('k1', 'jingle') - .2, .3)
-tick(wt('k1', 'know'), 2800, .2)
-z0 = wt('k2', 'every')
-for k in range(5):
-    tick(z0 + k * .55, 2000, .12); tick(z0 + k * .55 + .33, 600, .18)
+# PAIN: icons pop, "no results" thuds
+e = wt('p1', 'everything')
+for k in range(6): tick(e - .2 + k * .1, 1800 + k * 100, .12)
+n = wt('p1', 'nothing')
+for k in range(5): tick(n + k * .12, 700, .14)
+# splash helper: short filtered noise burst
+def splash(at, g=.3):
+    l = int(.35 * sr); et = np.arange(l) / sr
+    x = rng.standard_normal(l) * np.exp(-et * 14)
+    x = sosfilt(butter(2, [800, 5000], 'bandpass', fs=sr, output='sos'), x)
+    place(sfx, x / (np.max(np.abs(x)) + 1e-9), at, g)
+# POKE: cast splash, hours and money ticks, empty-bucket thud
+splash(wt('k1', 'fishing'), .3)
+h = wt('k2', 'hours')
+for k in range(8): tick(h + k * .3, 1500, .08)
+m = wt('k2', 'money')
+for k in range(8): tick(m + k * .28, 2600, .08)
+hl2 = int(.5 * sr); ht2 = np.arange(hl2) / sr
+thud = np.sin(2 * np.pi * (60 * ht2 + 60 * (1 - np.exp(-ht2 * 25)) / 25)) * np.exp(-ht2 * 8)
+place(sfx, thud, wt('k2', 'empty'), .4)
 # FIX
-tick(wt('f0', 'Jenni') - .1, 2200, .2)
 th = wt('f0', 'three')
-for k in range(3): tick(th + k * .15, 2200 + k * 200, .2)
-for pre in ['color', 'phrase', 'face']:
-    c = wt('f1b', pre)
-    if c: tick(c - .15, 1900, .18)
-tick(wt('f1b', 'only'), 3000, .3)
-s0 = wt('f2b', 'Same')
-for k in range(5): tick(s0 + k * .45, 2600, .22)
-b0 = wt('f3a', 'bored')
-for k in range(6): tick(b0 - .2 + k * .25, 1500, .08)
-# PAYOFF: jingle again + counter
-jingle(wt('y1', 'know') - .1, .3)
-e0 = wt('y1', 'every')
-for k in range(8): tick(e0 + k * .18, 2200 + k * 100, .1)
+for k in range(3): tick(th + k * .18, 2200 + k * 200, .2)
+tick(wt('f1b', 'Pick'), 2800, .25); tick(wt('f1b', 'What'), 2000, .2); tick(wt('f1b', 'keeps'), 2000, .2)
+tick(wt('f2b', 'offer'), 2400, .22)
+for pre in ['clear', 'fair']:
+    c = wt('f2b', pre)
+    if c: tick(c, 2800, .25)
+ac = [w['s'] for w in S['f2b']['words'] if w['w'].rstrip('.,') == 'act']
+if ac: tick(ac[0], 2800, .25)
+splash(wt('f3b', 'Google') + .3, .28); splash(wt('f3b', 'Instagram') + .3, .28)
+# PAYOFF: bites and a filling bucket
+f0 = wt('y1', 'fish'); b0 = wt('y1', 'bait'); c0 = wt('y1', 'count')
+for b in [f0 + .1, f0 + .9, b0 - .1, b0 + .6, c0]:
+    splash(b + .6, .25); tick(b + 1.1, 3000, .18)
+ev = wt('y1', 'every')
+for k in range(4): tick(ev + k * .35, 2200, .14)
 # RECAP
-for pre in ['Pick', 'Put', 'Keep']:
+for pre in ["Who's", "What's", "Where's", 'count']:
     c = wt('r1', pre)
     if c: tick(c, 2600, .22); tick(c + .06, 3300, .16)
 tick(S['c1']['start'] - .12 + 2.2, 2200, .35)
