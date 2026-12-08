@@ -28,4 +28,6 @@ else.** DM Rahul on Slack only when a pool size is actually increased.
 - Only pools named by a current "pool too small" App Alert; ambiguous alerts are
   reported, not acted on.
 - Target size = CallRail's recommendation if available, else +2; capped at
-  +10 per run and 50 total. The only write is `PUT trackers/{id}.json {pool_size}`.
+  +10 per run and 50 total. Pools already at CallRail's recommended size are
+  skipped, and only alerts from the last 24h are considered, so an alert is
+  never acted on twice. The only write is `PUT trackers/{id}.json {pool_size}`.

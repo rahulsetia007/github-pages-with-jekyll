@@ -7,7 +7,7 @@
 // Env: CALLRAIL_EMAIL, CALLRAIL_PASSWORD, optional CALLRAIL_TOTP_SECRET (base32).
 // The CallRail API key is injected by the environment's network proxy.
 //
-// Usage: node agent.js [--apply] [--only TRK...] [--since-hours 26] [--out DIR]
+// Usage: node agent.js [--apply] [--only TRK...] [--since-hours 24] [--out DIR]
 
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
@@ -18,7 +18,7 @@ const path = require('path');
 const args = process.argv.slice(2);
 const APPLY = args.includes('--apply');
 const ONLY = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
-const SINCE_HOURS = args.includes('--since-hours') ? Number(args[args.indexOf('--since-hours') + 1]) : 26;
+const SINCE_HOURS = args.includes('--since-hours') ? Number(args[args.indexOf('--since-hours') + 1]) : 24;
 const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : path.join(__dirname, 'out');
 const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 fs.mkdirSync(OUT, { recursive: true });
@@ -124,6 +124,7 @@ async function login(page) {
         const rec = await page.evaluate(async url => { try { const r = await fetch(url, { headers: { Accept: 'application/json' } }); return r.ok ? await r.json() : null; } catch { return null; } }, u);
         if (rec) { const n = JSON.stringify(rec).match(/"(?:recommended_pool_size|recommended_size|recommendation|pool_size)"\s*:\s*(\d+)/); if (n) { recommended = Number(n[1]); break; } }
       }
+      if (recommended !== null && recommended <= current) { result.skipped.push({ tracker: tr, current, recommended, reason: 'pool already at or above CallRail recommended size (alert already handled)' }); continue; }
       let target = recommended && recommended > current ? recommended : current + cfg.default_increase;
       target = Math.min(target, current + cfg.max_increase_per_run, cfg.max_pool_size);
       if (target <= current) { result.skipped.push({ tracker: tr, current, reason: 'already at max size' }); continue; }
