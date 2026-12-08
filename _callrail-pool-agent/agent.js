@@ -7,7 +7,7 @@
 // Env: CALLRAIL_EMAIL, CALLRAIL_PASSWORD, optional CALLRAIL_TOTP_SECRET (base32).
 // The CallRail API key is injected by the environment's network proxy.
 //
-// Usage: node agent.js [--apply] [--only TRK...] [--out DIR]
+// Usage: node agent.js [--apply] [--only TRK...] [--since-hours 26] [--out DIR]
 
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
@@ -18,12 +18,11 @@ const path = require('path');
 const args = process.argv.slice(2);
 const APPLY = args.includes('--apply');
 const ONLY = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
+const SINCE_HOURS = args.includes('--since-hours') ? Number(args[args.indexOf('--since-hours') + 1]) : 26;
 const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : path.join(__dirname, 'out');
 const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 fs.mkdirSync(OUT, { recursive: true });
 
-const POOL_RE = /pool/i;
-const SMALL_RE = /(too small|not enough|insufficient|more numbers|increase|add (more )?numbers|undersized|running out|exhaust|reused|recycl)/i;
 
 function totp(secret) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -71,30 +70,6 @@ async function login(page) {
   }
 }
 
-// Flatten any JSON into "alert-like" objects: objects with some text field.
-function collectAlertObjects(node, acc = []) {
-  if (Array.isArray(node)) node.forEach(n => collectAlertObjects(n, acc));
-  else if (node && typeof node === 'object') {
-    const text = Object.values(node).filter(v => typeof v === 'string').join(' | ');
-    if (POOL_RE.test(text) && SMALL_RE.test(text)) acc.push({ text, raw: node });
-    Object.values(node).forEach(v => { if (v && typeof v === 'object') collectAlertObjects(v, acc); });
-  }
-  return acc;
-}
-
-function matchTracker(text) {
-  const t = text.replace(/​/g, '');
-  const byId = cfg.trackers.filter(x => t.includes(x.tracker_id));
-  if (byId.length) return { trackers: byId, how: 'tracker id' };
-  const byCompany = cfg.trackers.filter(x => t.toLowerCase().includes(x.company_name.toLowerCase()));
-  if (!byCompany.length) return { trackers: [], how: 'no in-scope company named' };
-  const companies = new Set(byCompany.map(x => x.company_id));
-  const byName = byCompany.filter(x => t.toLowerCase().includes(x.tracker_name.toLowerCase()));
-  if (byName.length === 1) return { trackers: byName, how: 'company + tracker name' };
-  if (companies.size === 1 && byCompany.length === 1) return { trackers: byCompany, how: 'company (single pool)' };
-  return { trackers: [], how: `ambiguous: ${byCompany.length} pools for this company`, candidates: byCompany.map(x => x.tracker_name) };
-}
-
 (async () => {
   const result = { ran_at: new Date().toISOString(), mode: APPLY ? 'apply' : 'dry-run', alerts_seen: 0, pool_alerts: [], changes: [], skipped: [], errors: [] };
   const browser = await chromium.launch();
@@ -113,23 +88,27 @@ function matchTracker(text) {
     fs.writeFileSync(path.join(OUT, 'app_alerts_page.txt'), pageText);
     fs.writeFileSync(path.join(OUT, 'app_alerts_json.json'), JSON.stringify(jsonResponses, null, 2));
 
-    // Alerts from the app's own JSON, plus from visible text blocks as a fallback.
-    let found = [];
-    for (const r of jsonResponses) found.push(...collectAlertObjects(r.body));
-    const blocks = await page.$$eval('*', els => els.filter(e => e.children.length < 8 && e.innerText && e.innerText.length < 600).map(e => {
-      const links = [...e.querySelectorAll('a')].map(a => a.href).join(' ');
-      return e.innerText + ' ' + links;
-    }));
-    for (const b of blocks) if (POOL_RE.test(b) && SMALL_RE.test(b)) found.push({ text: b, raw: null });
-    const seen = new Set();
-    found = found.filter(f => { const k = f.text.slice(0, 200); if (seen.has(k)) return false; seen.add(k); return true; });
-    result.alerts_seen = found.length;
+    // The App Alerts list comes from /app-notices.json. "risky_swap" is CallRail's
+    // "Numbers in <pool> for your company <company> are swapping too fast" alert.
+    const notices = jsonResponses.filter(r => r.url.includes('/app-notices.json') && Array.isArray(r.body)).flatMap(r => r.body);
+    if (!notices.length) throw new Error('Could not read the App Alerts list (app-notices.json not loaded)');
+    const since = Date.now() - SINCE_HOURS * 3600 * 1000;
+    const swaps = notices.filter(n => n.name === 'risky_swap');
+    result.alerts_seen = notices.length;
+    const norm = s => String(s || '').replace(/​/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 
     const targets = new Map();
-    for (const f of found) {
-      const m = matchTracker(f.text + ' ' + JSON.stringify(f.raw || {}));
-      result.pool_alerts.push({ text: f.text.slice(0, 400), matched: m.trackers.map(x => x.tracker_id), how: m.how, candidates: m.candidates });
-      for (const tr of m.trackers) if (!ONLY || tr.tracker_id === ONLY) targets.set(tr.tracker_id, tr);
+    for (const n of swaps) {
+      const company = n.meta && n.meta.company_name, poolName = n.meta && n.meta.tracker_name;
+      const recent = new Date(n.created_at).getTime() >= since;
+      const inScope = cfg.trackers.filter(x => norm(x.company_name) === norm(company));
+      const match = inScope.filter(x => norm(x.tracker_name) === norm(poolName));
+      const entry = { created_at: n.created_at, company, pool: poolName, text: `Numbers in ${poolName} for your company ${company} are swapping too fast.` };
+      if (!inScope.length) continue;                       // company not in the sheet: ignore silently
+      if (!recent) { result.skipped.push({ ...entry, reason: `alert older than ${SINCE_HOURS}h (already handled or stale)` }); continue; }
+      if (match.length !== 1) { result.skipped.push({ ...entry, reason: 'could not match the alert to exactly one in-scope pool; not changed' }); continue; }
+      result.pool_alerts.push({ ...entry, tracker_id: match[0].tracker_id });
+      if (!ONLY || match[0].tracker_id === ONLY) targets.set(match[0].tracker_id, { ...match[0], alert: entry });
     }
 
     for (const tr of targets.values()) {
@@ -149,7 +128,7 @@ function matchTracker(text) {
       target = Math.min(target, current + cfg.max_increase_per_run, cfg.max_pool_size);
       if (target <= current) { result.skipped.push({ tracker: tr, current, reason: 'already at max size' }); continue; }
 
-      const change = { sheet_account: tr.sheet_account, company: tr.company_name, tracker: tr.tracker_name, tracker_id: tr.tracker_id, from: current, to: target, recommended };
+      const change = { alert: tr.alert, sheet_account: tr.sheet_account, company: tr.company_name, tracker: tr.tracker_name, tracker_id: tr.tracker_id, from: current, to: target, recommended };
       if (!APPLY) { result.changes.push({ ...change, applied: false }); continue; }
       const put = api('PUT', `trackers/${tr.tracker_id}.json`, { pool_size: target });
       if (put.code === 200) result.changes.push({ ...change, applied: true, numbers_now: (put.json.tracking_numbers || []).length });
