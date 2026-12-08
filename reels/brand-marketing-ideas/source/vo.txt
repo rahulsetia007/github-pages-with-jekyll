@@ -1,0 +1,14 @@
+p1|Your ads look good, but nobody remembers who they're from?|0.3
+p2|You might be missing a signature.|0.6
+k1|Think of an ice cream truck. You hear the jingle from blocks away, and you know exactly what it is.|0.3
+k2|Without a signature, every ad you run starts from zero. People enjoy it, then forget your name.|0.6
+f0|Marketing researcher Jenni Romaniuk calls these distinctive assets. Here's how to build one, in three steps.|0.5
+f1a|Step one. Pick one signature.|0.25
+f1b|One color, one phrase, or one face. Something that's only yours.|0.6
+f2a|Step two. Put it in the first second of every ad.|0.25
+f2b|Same color, same words, same face. Every single time.|0.6
+f3a|Step three. Don't change it when you get bored.|0.25
+f3b|You'll be tired of it long before your customers even notice it.|0.6
+y1|Now people know it's you before they see your name. And every ad adds to the last one.|0.6
+r1|Pick one signature. Put it in every ad. Keep it.|0.6
+c1|Send this to a business owner who keeps changing their look.|0.3

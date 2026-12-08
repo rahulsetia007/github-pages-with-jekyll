@@ -1,0 +1,283 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Brand marketing ideas: one signature (distinctive asset) in every ad, ice cream truck jingle metaphor. House teaching style. Pain, Poke, Fix, Payoff, Recap, CTA. -->
+<style>
+@font-face{font-family:Inter;src:url(fonts/Inter.ttf);font-weight:100 900}
+@font-face{font-family:Mont;src:url(fonts/Montserrat.ttf);font-weight:100 900}
+@font-face{font-family:Mono;src:url(fonts/SpaceMono-Bold.ttf)}
+@font-face{font-family:ISerif;src:url(fonts/InstrumentSerif-Italic.ttf);font-style:normal;font-weight:400}
+:root{
+  --ink:#030403; --ink2:#0A0D0B; --line:rgba(255,255,255,.08);
+  --text:#F5F8F6; --muted:#8A938C; --lime:#22E06F; --violet:#0E7A3C; --deep:#06331A;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--ink)}
+body{font-family:Inter,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:-200px}
+.blob{position:absolute;border-radius:50%;filter:blur(140px);opacity:.42}
+.grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:90px 90px;-webkit-mask-image:radial-gradient(ellipse 70% 55% at 50% 45%,#000 30%,transparent 80%);opacity:.55}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 45%,transparent 55%,rgba(0,0,0,.65) 100%);pointer-events:none}
+.scene{position:absolute;inset:0;will-change:transform,filter,opacity}
+.abs{position:absolute}
+.mono{font-family:Mono,monospace;letter-spacing:.04em}
+#prog{position:absolute;top:118px;left:90px;right:90px;display:flex;gap:12px}
+#prog .seg{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
+#prog .seg i{display:block;height:100%;width:0;background:var(--lime);border-radius:8px;box-shadow:0 0 18px var(--lime)}
+.card{position:absolute;left:90px;width:900px;border-radius:44px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.14);box-shadow:0 40px 120px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(30px);overflow:hidden}
+.pill{display:inline-flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;font-weight:700;font-size:30px}
+.title{font-family:Mont;font-weight:900;font-size:128px;line-height:.92;letter-spacing:-.035em}
+.sub{font-size:44px;font-weight:500;color:#C8D0CA;line-height:1.25}
+.sub b{color:var(--lime);font-weight:800}
+.bar{height:22px;border-radius:12px;background:rgba(255,255,255,.14)}
+#cap{position:absolute;left:60px;right:60px;top:1500px;text-align:center;font-family:Mont;font-weight:900;font-size:66px;line-height:1.1;letter-spacing:-.01em;text-transform:uppercase}
+#cap span{display:inline-block;margin:0 10px;text-shadow:0 6px 30px rgba(0,0,0,.7)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}
+#wipe{position:absolute;left:0;right:0;height:2400px;top:-2400px;background:var(--lime)}
+.ghost{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.16)}
+.tile{display:inline-flex;align-items:center;justify-content:center;flex:none;background:#fff;color:#030403;font-family:Mont;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style></head>
+<body><div id="stage">
+  <div class="bg" id="bg">
+    <div class="blob" id="b1" style="width:900px;height:900px;background:var(--violet)"></div>
+    <div class="blob" id="b2" style="width:800px;height:800px;background:var(--deep)"></div>
+    <div class="blob" id="b3" style="width:600px;height:600px;background:var(--lime);opacity:.18"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div id="scenes"></div>
+  <div id="prog"></div>
+  <div id="cap"></div>
+  <div id="wipe"></div>
+  <div id="flash"></div>
+  <div class="vig"></div>
+</div>
+<script>
+const D = window.__DATA__;
+const $ = (s,el=document)=>el.querySelector(s);
+const $$ = (s,el=document)=>[...el.querySelectorAll(s)];
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const eo=t=>1-Math.pow(1-clamp(t),3);
+const eo5=t=>1-Math.pow(1-clamp(t),5);
+const eio=t=>{t=clamp(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+const back=t=>{t=clamp(t);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const P=(t,a,d)=>clamp((t-a)/d);
+function st(el,o){for(const k in o) el.style[k]=o[k];}
+function pop(el,t,a,d=.45,from=.6){const p=P(t,a,d);st(el,{opacity:clamp(p*3),transform:`scale(${lerp(from,1,back(p))})`});}
+function rise(el,t,a,d=.5,dy=60){const p=eo(P(t,a,d));st(el,{opacity:p,transform:`translateY(${(1-p)*dy}px)`,filter:`blur(${(1-p)*10}px)`});}
+function typed(el,txt,t,a,cps=26){const n=Math.floor(clamp((t-a)*cps,0,txt.length));el.textContent=txt.slice(0,n);return n<txt.length;}
+function mk(html){const d=document.createElement('div');d.innerHTML=html.trim();return d.firstChild;}
+const scenesEl=$('#scenes');
+
+/* ---------- content: teaching shots (house delivery). Each visual stays up and changes state on the spoken words. ---------- */
+const S=D.segs, segBy=Object.fromEntries(S.map(s=>[s.key,s]));
+const W=(seg,re,n=0)=>{const ws=segBy[seg].words.filter(x=>re.test(x.w));return ws[n]?ws[n].s:null;};
+const ST=k=>segBy[k].start;
+const END=D.end;
+let _gid=0;
+const LT=(svg,size,r)=>{const id='g'+(++_gid);return `<span class="tile" style="width:${size}px;height:${size}px;border-radius:${r}px;padding:${Math.round(size*.17)}px;background:#fff">${svg.replace(/igg/g,id)}</span>`;};
+const LOGO_G=`<svg width="100%" height="100%" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" stroke="#030403" stroke-width="2.4" fill="none"/><circle cx="6.5" cy="18" r="3" fill="#030403"/><circle cx="17.5" cy="16" r="3" fill="#030403"/></svg>`;
+const DOC=`<svg width="100%" height="100%" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="none" stroke="#030403" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 2v5h5M9 12h7M9 16h7" stroke="#030403" stroke-width="2.2"/></svg>`;
+const TICK=(s=34,c='#030403')=>`<svg width="${s}" height="${s}" viewBox="0 0 26 26"><path d="M4 14l6 6L22 6" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CARD='background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.16);border-radius:40px';
+
+/* ---------- headline: the spoken words, each blurs in when it is said ---------- */
+const g=(txt,at,lime)=>`<span class="h-w" data-at="${at}" style="display:inline-block;${lime?'color:var(--lime)':''}">${txt}</span>`;
+const L=t=>`<b style="color:var(--lime)">${t}</b>`;
+const HL=[
+  {a:0, lead:'your ads look good, but', size:110, big:g('NOBODY',W('p1',/^nobody/))+' '+g('REMEMBERS',W('p1',/^remembers/))+'<br>'+g('WHO THEY\'RE FROM?',W('p1',/^who/),1)},
+  {a:ST('p2')-.12, lead:'you might be missing a', size:150, big:g('SIGNATURE.',W('p2',/^signature/),1)},
+  {a:ST('k1')-.12, lead:'think of an', size:118, big:g('ICE CREAM',W('k1',/^ice/))+'<br>'+g('TRUCK.',W('k1',/^truck/),1), sub:g('you hear the '+L('jingle')+' from blocks away.',W('k1',/^You/))},
+  {a:ST('k2')-.12, lead:'without a signature, every ad', size:118, big:g('STARTS FROM',W('k2',/^starts/))+'<br>'+g('ZERO.',W('k2',/^zero/),1), sub:g('people enjoy it, then '+L('forget your name.'),W('k2',/^People/))},
+  {a:ST('f0')-.12, lead:'marketing researcher jenni romaniuk calls these', size:110, big:g('DISTINCTIVE',W('f0',/^distinctive/))+'<br>'+g('ASSETS.',W('f0',/^assets/),1), sub:g('here\'s how to build one, in '+L('3 steps.'),W('f0',/^Here's/))},
+  {a:ST('f1a')-.12, lead:'step one', size:120, big:g('PICK ONE',W('f1a',/^Pick/))+'<br>'+g('SIGNATURE.',W('f1a',/^signature/),1), sub:g('one color, one phrase, or one face.',W('f1b',/^One/))},
+  {a:ST('f2a')-.12, lead:'step two · put it in the', size:116, big:g('FIRST SECOND',W('f2a',/^first/),1)+'<br>'+g('OF EVERY AD.',W('f2a',/^every/)), sub:g('same color, same words, same face.',W('f2b',/^Same/))},
+  {a:ST('f3a')-.12, lead:'step three', size:116, big:g('DON\'T',W('f3a',/^Don't/))+' '+g('CHANGE IT.',W('f3a',/^change/),1), sub:g('you\'ll be tired of it '+L('long before'),W('f3b',/^You'll/))+' '+g('they notice.',W('f3b',/^notice/))},
+  {a:ST('y1')-.12, lead:'now people know it\'s you', size:110, big:g('BEFORE THEY',W('y1',/^before/))+'<br>'+g('SEE YOUR NAME.',W('y1',/^see/),1), sub:g('and every ad '+L('adds to the last one.'),W('y1',/^And/))},
+  {a:ST('r1')-.12, lead:'recap · save this', size:96, big:g('PICK ONE.',W('r1',/^Pick/))+' '+g('EVERY AD.',W('r1',/^Put/))+'<br>'+g('KEEP IT.',W('r1',/^Keep/),1)},
+  {a:ST('c1')-.12, cta:true},
+];
+const hlEls=HL.map(h=>{const e=mk(`<div class="scene">${h.cta?'':`<div class="abs" style="top:210px;left:30px;right:30px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+  ${h.lead?`<div class="h-l mono" style="font-size:36px;color:#AEB7B0;text-transform:lowercase">${h.lead}</div>`:''}
+  <div class="h-b" style="font:900 ${h.size||118}px/.95 Mont;letter-spacing:-.035em;text-transform:uppercase">${h.big}</div>
+  ${h.sub?`<div class="h-s" style="font:700 44px Inter;color:#C8D0CA">${h.sub}</div>`:''}</div>`}</div>`);scenesEl.appendChild(e);return e;});
+
+const CUR=`<svg width="70" height="70" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#030403" stroke-width="1.5"/></svg>`;
+const PILL=(txt,on)=>`<span class="pill" style="padding:8px 16px;font-size:24px;font-weight:800;white-space:nowrap;${on?'background:#22E06F;color:#030403':'background:rgba(255,255,255,.16);color:#fff'}">${txt}</span>`;
+/* original ice cream truck illustration */
+const TRUCK=(w)=>`<svg width="${w}" viewBox="0 0 300 190" style="display:block;overflow:visible">
+  <rect x="10" y="40" width="200" height="110" rx="16" fill="#F5F8F6"/>
+  <path d="M210 70 L262 70 L288 108 L288 150 L210 150 Z" fill="#E4EAE6"/>
+  <path d="M220 80 L256 80 L276 108 L220 108 Z" fill="#8FD6F0"/>
+  <rect x="10" y="40" width="200" height="22" rx="10" fill="#22E06F"/>
+  ${[0,1,2,3,4,5,6,7].map(i=>`<path d="M${14+i*25} 62 q12 16 25 0" fill="${i%2?'#22E06F':'#0E7A3C'}"/>`).join('')}
+  <rect x="40" y="82" width="90" height="48" rx="8" fill="#0A0D0B"/>
+  <circle cx="70" cy="100" r="10" fill="#F2C2D8"/><path d="M62 104 L70 124 L78 104 Z" fill="#E2B37A"/>
+  <circle cx="98" cy="100" r="10" fill="#B6F2CF"/><path d="M90 104 L98 124 L106 104 Z" fill="#E2B37A"/>
+  <rect x="150" y="10" width="40" height="34" rx="6" fill="#F5F8F6"/><circle cx="170" cy="0" r="16" fill="#F2C2D8"/><path d="M158 6 L170 40 L182 6 Z" fill="#E2B37A"/>
+  <circle cx="70" cy="155" r="22" fill="#1A1F1C"/><circle cx="70" cy="155" r="9" fill="#8A938C"/>
+  <circle cx="240" cy="155" r="22" fill="#1A1F1C"/><circle cx="240" cy="155" r="9" fill="#8A938C"/>
+  <path d="M188 60 q14 -18 30 -4" stroke="#F5F8F6" stroke-width="6" fill="none"/><circle cx="222" cy="58" r="12" fill="#8A938C"/></svg>`;
+const PERSON=(c,s,smile)=>`<svg width="${s}" height="${s*1.6}" viewBox="0 0 40 64"><circle cx="20" cy="14" r="11" fill="${c}"/>${smile?'<path d="M14 16 q6 6 12 0" stroke="#030403" stroke-width="2.4" fill="none" stroke-linecap="round"/>':'<path d="M14 18 h12" stroke="#030403" stroke-width="2.4" stroke-linecap="round"/>'}<circle cx="16" cy="11" r="1.6" fill="#030403"/><circle cx="24" cy="11" r="1.6" fill="#030403"/><path d="M6 64 C6 34 34 34 34 64Z" fill="${c}"/></svg>`;
+const SIG=`<div style="padding:8px 10px;border-radius:14px;background:#22E06F;color:#030403;font:900 19px/1.05 Mont;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.35)">⚡ Fixed in<br>1 hour.</div>`;
+const ADSTY=[['#C2410C','#FDE68A','Big summer sale'],['#1E3A8A','#BFDBFE','New look, new you'],['#6D28D9','#E9D5FF','Book today'],['#0F766E','#99F6E4','Quality service'],['#9F1239','#FECDD3','Call us now']];
+const adCard=(i,sig)=>{const [bg,fg,t]=ADSTY[i];return `<div class="ac" data-i="${i}" style="position:relative;width:170px;height:250px;border-radius:20px;overflow:hidden;background:${bg};flex:none">
+  <div style="position:absolute;left:12px;right:12px;top:16px;font:900 26px/1.05 Mont;color:${fg}">${t}</div>
+  <div style="position:absolute;left:12px;right:12px;bottom:14px;height:70px;border-radius:12px;background:rgba(255,255,255,.18)"></div>
+  <div class="as" style="position:absolute;left:8px;right:8px;top:110px;display:flex;justify-content:center;opacity:${sig?1:0}">${SIG}</div></div>`;};
+
+/* ---------- V1: feed of mismatched ads (pain) ---------- */
+const vFeed=mk(`<div class="scene"><div class="abs fc" style="left:40px;right:40px;top:700px;height:560px;padding:30px;${CARD}">
+  <div class="mono" style="font-size:22px;color:#8E9890">YOUR LAST 5 ADS · EXAMPLE</div>
+  <div style="margin-top:26px;display:flex;gap:12px;justify-content:center">${[0,1,2,3,4].map(i=>adCard(i,false)).join('')}</div>
+  <div style="margin-top:26px;display:flex;gap:12px;justify-content:center">${[0,1,2,3,4].map(i=>`<span class="wq" style="width:170px;text-align:center;opacity:0"><span class="pill" style="padding:8px 12px;font-size:20px;font-weight:800;background:#F5F8F6;color:#030403">Who was that?</span></span>`).join('')}</div></div></div>`);
+scenesEl.appendChild(vFeed);
+function rFeed(t,el){rise($('.fc',el),t,0,.35,40); $$('.ac',el).forEach((c,i)=>pop(c,t,.1+i*.15,.35,.6)); const w0=W('p1',/^who/); $$('.wq',el).forEach((q,i)=>pop(q,t,w0-.1+i*.12,.35,.5));
+  const sg=P(t,W('p2',/^signature/)-.1,.4); $$('.ac',el).forEach(c=>{c.style.filter=`grayscale(${sg*.6})`;});}
+
+/* ---------- V2: the ice cream truck, then the reset counters (poke) ---------- */
+const vTruck=mk(`<div class="scene"><div class="abs tc" style="left:40px;right:40px;top:690px;height:620px;border-radius:44px;overflow:hidden;background:linear-gradient(#0A140E,#06331A 75%);border:1.5px solid rgba(255,255,255,.12)">
+  <div class="abs" style="left:0;right:0;top:430px;height:190px;background:#1A1F1C"></div><div class="abs" style="left:0;right:0;top:515px;height:8px;background:repeating-linear-gradient(90deg,#8A938C 0 40px,transparent 40px 80px)"></div>
+  ${[0,1,2,3,4].map(i=>`<div class="hs abs" style="left:${30+i*190}px;top:${240+(i%2)*30}px;width:150px;height:${200-(i%2)*30}px;border-radius:10px 10px 0 0;background:#0E3B21"><i style="position:absolute;left:30px;top:40px;width:36px;height:36px;border-radius:6px;background:rgba(245,248,246,.15)"></i><i style="position:absolute;right:30px;top:40px;width:36px;height:36px;border-radius:6px;background:rgba(245,248,246,.15)"></i></div>`).join('')}
+  <div class="trk abs" style="left:640px;top:330px;transform-origin:50% 100%">${TRUCK(280)}</div>
+  <div class="notes">${[0,1,2,3,4,5].map(i=>`<span class="nt abs" data-i="${i}" style="font:900 56px Inter;color:#22E06F;opacity:0">♪</span>`).join('')}</div>
+  <div class="ppl abs" style="left:60px;top:400px;display:flex;gap:40px">${[0,1,2,3].map(i=>`<div class="pp" data-i="${i}" style="position:relative">${PERSON(['#F5F8F6','#B6F2CF','#F2C2D8','#E4EAE6'][i],52,false)}<div class="pf abs" style="left:0;top:0;opacity:0">${PERSON(['#F5F8F6','#B6F2CF','#F2C2D8','#E4EAE6'][i],52,true)}</div></div>`).join('')}</div>
+  <div class="kn abs" style="left:40px;top:40px;padding:16px 26px;border-radius:24px 24px 24px 6px;background:#F5F8F6;color:#030403;font:800 32px Inter;opacity:0">“I know that sound!” 🍦</div>
+  <div class="rz abs" style="left:30px;right:30px;top:30px;opacity:0">
+    <div class="mono" style="font-size:22px;color:#AEB7B0">YOUR ADS WITHOUT A SIGNATURE · EXAMPLE</div>
+    <div style="margin-top:20px;display:flex;gap:14px">${[0,1,2,3,4].map(i=>adCard(i,false)).join('')}</div>
+    <div style="margin-top:26px;display:flex;align-items:center;justify-content:space-between;padding:20px 26px;border-radius:22px;background:rgba(3,4,3,.6);border:1.5px solid rgba(255,255,255,.2)"><span style="font:800 32px Inter">Remembered</span><span class="rv" style="font:900 60px Mont">0</span></div></div></div></div>`);
+scenesEl.appendChild(vTruck);
+function rTruck(t,el){const T=t+ST('k1')-.12; rise($('.tc',el),t,0,.4,40);
+  const tk=$('.trk',el); const drv=eo(P(T,W('k1',/^truck/)-.6,2.4)); tk.style.left=lerp(900,560,drv)+'px'; tk.style.transform=`translateY(${Math.sin(T*14)*2}px)`;
+  const jg=W('k1',/^jingle/)-.2; $$('.nt',el).forEach(n=>{const i=+n.dataset.i; const p=((T-jg-i*.35)%2.1)/2.1; const on=T>=jg+i*.35&&T<ST('k2')-.2;
+    n.style.opacity=on?(p<.15?p/.15:1-p)*1:0; n.style.left=(parseFloat(tk.style.left)+40-p*420+i*20)+'px'; n.style.top=(300-p*180+Math.sin(p*9+i)*20)+'px';});
+  const kn=W('k1',/^know/); $$('.pp',el).forEach((p,i)=>{const s=clamp(P(T,kn-.3+i*.12,.3)); $('.pf',p).style.opacity=s; p.style.transform=`scaleX(${s>.5?-1:1})`;});
+  const kb=$('.kn',el); const ko=clamp(P(T,kn,.3))*(1-clamp(P(T,ST('k2')-.3,.3))); kb.style.opacity=ko; kb.style.transform=`scale(${lerp(.8,1,ko)})`;
+  const st=ST('k2')-.12; const sh=clamp(P(T,st,.4)); ['.trk','.notes','.ppl','.hs'].forEach(s=>$$(s,el).forEach(e=>e.style.opacity=1-sh));
+  const rz=$('.rz',el); rz.style.opacity=sh; rz.style.transform=`translateY(${(1-sh)*30}px)`;
+  const z0=W('k2',/^every/); const cs=$$('.ac',rz); let val=0; cs.forEach((c,i)=>{const a=z0+i*.55; const on=T>=a; c.style.opacity=on?1:.3; c.style.boxShadow=on&&T<a+.5?'0 0 0 4px #F5F8F6':'none';});
+  const k=Math.floor(clamp((T-z0)/.55,0,5)); const ph=((T-z0)%.55)/.55; val=T<z0?0:(ph<.6?Math.round(ph/.6*30):0); $('.rv',rz).textContent=val; $('.rv',rz).style.color=ph<.6&&T>=z0?'#22E06F':'#F5F8F6';}
+
+/* ---------- V3: credit + 3 steps ---------- */
+const STEPS=['Pick one signature','Put it in every ad','Keep it'];
+const vFix=mk(`<div class="scene"><div class="abs cr" style="left:90px;right:90px;top:700px;padding:24px 30px;border-radius:26px;${CARD};display:flex;align-items:center;gap:20px">
+  <span class="tile" style="width:64px;height:64px;border-radius:18px;font-size:34px">📚</span><div><div style="font:800 32px Inter">Distinctive assets</div><div class="mono" style="font-size:20px;color:#AEB7B0">JENNI ROMANIUK · EHRENBERG-BASS INSTITUTE</div></div></div>
+  <div class="abs" style="left:90px;right:90px;top:880px;display:flex;flex-direction:column;gap:20px">${STEPS.map((x,i)=>`<div class="fs" style="display:flex;align-items:center;gap:24px;padding:26px 32px;border-radius:28px;${CARD}"><span class="tile" style="width:76px;height:76px;border-radius:22px;font:900 38px Mont">${i+1}</span><span style="font:800 44px Inter">${x}</span></div>`).join('')}</div></div>`);
+scenesEl.appendChild(vFix);
+function rFix(t,el){const T=t+ST('f0')-.12; pop($('.cr',el),T,W('f0',/^Jenni/)-.1,.4,.7); $$('.fs',el).forEach((c,i)=>pop(c,T,W('f0',/^three/)-.05+i*.15,.4,.6));}
+
+/* ---------- V4: steps card ---------- */
+const vStep=mk(`<div class="scene"><div class="abs sc3" style="left:40px;right:40px;top:690px;height:660px;padding:30px;${CARD}">
+  <div class="mono st-h" style="font-size:22px;color:#8E9890"></div>
+  <div class="s1" style="position:absolute;left:30px;right:30px;top:100px;display:flex;justify-content:space-between;gap:18px">
+    <div class="ch" style="flex:1;height:300px;border-radius:26px;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px"><i style="display:block;width:120px;height:120px;border-radius:24px;background:#22E06F"></i><span style="font:800 30px Inter">One color</span></div>
+    <div class="ch" style="flex:1;height:300px;border-radius:26px;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px"><span style="padding:16px 18px;border-radius:16px;background:#F5F8F6;color:#030403;font:900 30px Mont;text-align:center">“Fixed in<br>1 hour.”</span><span style="font:800 30px Inter">One phrase</span></div>
+    <div class="ch" style="flex:1;height:300px;border-radius:26px;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px">${PERSON('#F2C2D8',80,true)}<span style="font:800 30px Inter">One face</span></div>
+    <div class="yo abs pill" style="left:0;right:0;top:330px;margin:0 auto;width:fit-content;background:#22E06F;color:#030403;font-size:32px;font-weight:900;opacity:0">✓ Yours only: “Fixed in 1 hour.” + green</div></div>
+  <div class="s2" style="position:absolute;left:30px;right:30px;top:110px">
+    <div style="display:flex;gap:12px;justify-content:center">${[0,1,2,3,4].map(i=>adCard(i,false)).join('')}</div>
+    <div class="s2n mono" style="margin-top:40px;text-align:center;font-size:26px;color:#22E06F;opacity:0">SAME SIGNATURE · FIRST SECOND · EVERY AD</div></div>
+  <div class="s3" style="position:absolute;left:30px;right:30px;top:120px;display:flex;flex-direction:column;gap:40px">
+    ${[['You: bored 😴','m1','#F5F8F6'],['Customers: noticed it','m2','#22E06F']].map(([l,c,col])=>`<div><div style="display:flex;justify-content:space-between;font:800 36px Inter"><span>${l}</span><span class="${c}v" style="font:900 40px Mont">0%</span></div>
+      <div style="margin-top:14px;height:40px;border-radius:20px;background:rgba(255,255,255,.1);overflow:hidden"><i class="${c}" style="display:block;height:100%;width:0;background:${col}"></i></div></div>`).join('')}
+    <div class="s3n" style="font:700 32px Inter;color:#C8D0CA;opacity:0">Keep going. It's only just starting to work.</div></div>
+</div></div>`);
+scenesEl.appendChild(vStep);
+for(let i=0;i<3;i++) $('#prog').appendChild(mk('<div class="seg"><i></i></div>'));
+function rStep(t,el){const T=t+ST('f1a')-.12;
+  const step=T<ST('f2a')-.12?0:T<ST('f3a')-.12?1:2;
+  $('.st-h',el).textContent=['STEP 1 · PICK ONE SIGNATURE · EXAMPLE','STEP 2 · EVERY AD · EXAMPLE','STEP 3 · KEEP IT'][step];
+  $('.s1',el).style.display=step===0?'flex':'none'; $('.s2',el).style.display=step===1?'block':'none'; $('.s3',el).style.display=step===2?'flex':'none';
+  if(step===0){const cue=[W('f1b',/^color/),W('f1b',/^phrase/),W('f1b',/^face/)]; const pk=W('f1b',/^only/)-.1;
+    $$('.ch',el).forEach((c,i)=>{pop(c,T,cue[i]-.15,.35,.6); const chosen=i===1; const sel=T>=pk; c.style.borderColor=sel&&chosen?'#22E06F':'rgba(255,255,255,.18)'; c.style.boxShadow=sel&&chosen?'0 0 40px rgba(34,224,111,.5)':'none'; if(sel&&!chosen) c.style.opacity=.4;});
+    pop($('.yo',el),T,pk,.4,.6);}
+  if(step===1){const cs=$$('.ac',el); cs.forEach((c,i)=>{rise(c,T-(ST('f2a')-.12),.1+i*.08,.3,20); const s0=W('f2b',/^Same/)+i*.45; const sg=$('.as',c); const p=P(T,s0,.25); sg.style.opacity=clamp(p*3); sg.style.transform=`scale(${lerp(1.8,1,eo5(p))})`;});
+    rise($('.s2n',el),T,W('f2b',/^Every/)-.1,.35,16);}
+  if(step===2){const b=eo(P(T,W('f3a',/^bored/)-.2,1.6)), n=eo(P(T,W('f3b',/^notice/)-.3,1.2))*.12;
+    $('.m1',el).style.width=b*100+'%'; $('.m1v',el).textContent=Math.round(b*100)+'%'; $('.m2',el).style.width=n*100+'%'; $('.m2v',el).textContent=Math.round(n*100)+'%';
+    rise($('.s3n',el),T,W('f3b',/^notice/)+.3,.35,16);}
+}
+
+/* ---------- V5: payoff ---------- */
+const vPay=mk(`<div class="scene"><div class="abs pc" style="left:40px;right:40px;top:690px;height:620px;padding:30px;${CARD}">
+  <div class="mono" style="font-size:22px;color:#8E9890">YOUR ADS WITH A SIGNATURE · EXAMPLE</div>
+  <div style="margin-top:20px;display:flex;gap:12px;justify-content:center">${[0,1,2,3,4].map(i=>adCard(i,true)).join('')}</div>
+  <div class="ppl2" style="margin-top:20px;display:flex;justify-content:center;gap:34px">${[0,1,2,3,4].map(i=>`<div class="q2" style="position:relative;opacity:0">${PERSON(['#F5F8F6','#B6F2CF','#F2C2D8','#E4EAE6','#F5F8F6'][i],44,true)}<span class="abs" style="left:34px;top:-26px;font:900 34px Inter;color:#22E06F">♪</span></div>`).join('')}</div>
+  <div style="margin-top:20px;display:flex;align-items:center;justify-content:space-between;padding:18px 26px;border-radius:22px;background:rgba(34,224,111,.12);border:2px solid rgba(34,224,111,.6)"><span style="font:800 32px Inter">Remembered</span><span class="rv2" style="font:900 60px Mont;color:var(--lime)">0</span></div></div></div>`);
+scenesEl.appendChild(vPay);
+function rPay(t,el){const T=t+ST('y1')-.12; rise($('.pc',el),t,0,.35,30);
+  $$('.ac',el).forEach((c,i)=>pop(c,t,.1+i*.12,.35,.7)); $$('.q2',el).forEach((q,i)=>pop(q,T,W('y1',/^know/)-.1+i*.15,.35,.5));
+  const v=eo(P(T,W('y1',/^every/)-.1,1.6)); $('.rv2',el).textContent=Math.round(30+v*120);}
+
+/* ---------- V6: recap ---------- */
+const RC=[['Pick one signature (color, phrase or face)',/^Pick/],['Put it in the first second of every ad',/^Put/],['Keep it, even when you\'re bored',/^Keep/]];
+const vRec=mk(`<div class="scene"><div class="abs" style="left:70px;right:70px;top:720px;display:flex;flex-direction:column;gap:22px">${RC.map(([x])=>`<div class="rr" style="display:flex;align-items:center;gap:22px;padding:28px;border-radius:26px;border:2px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06)"><span class="rb" style="flex:none;width:60px;height:60px;border-radius:16px;border:4px solid #8A938C;display:flex;align-items:center;justify-content:center"></span><span style="font:800 36px Inter">${x}</span></div>`).join('')}</div></div>`);
+scenesEl.appendChild(vRec);
+function rRec(t,el){const T=t+ST('r1')-.12; $$('.rr',el).forEach((r,i)=>{rise(r,t,.1+i*.1,.35,30); const on=T>=W('r1',RC[i][1])-.05; const b=$('.rb',r);
+  b.style.borderColor=on?'#22E06F':'#8A938C'; b.style.background=on?'#22E06F':'transparent'; b.innerHTML=on?TICK(36):''; r.style.borderColor=on?'rgba(34,224,111,.6)':'rgba(255,255,255,.16)';});}
+
+/* ---------- V7: CTA ---------- */
+const ANG=['One color','One phrase','One face','Every ad'];
+const vCta=mk(`<div class="scene">
+  <div class="abs mono c-t" style="top:300px;left:0;right:0;text-align:center;font-size:34px;color:var(--lime)">SEND THIS TO A BUSINESS OWNER</div>
+  <div class="abs" style="left:110px;right:110px;top:380px;display:grid;grid-template-columns:1fr 1fr;gap:18px">${ANG.map((a,i)=>`<div class="c-g ghost" style="border-radius:28px;padding:18px 24px;display:flex;align-items:center;gap:18px"><span class="tile" style="width:60px;height:60px;border-radius:16px;font:700 24px Mono">${String(i+1).padStart(2,'0')}</span><span style="font:800 34px Inter">${a}</span></div>`).join('')}</div>
+  <div class="abs c-f" style="top:900px;left:0;right:0;text-align:center;font:900 100px Mont;letter-spacing:-.03em">Follow for more</div>
+  <div class="abs c-s" style="top:1030px;left:0;right:0;text-align:center;font-family:ISerif;font-size:76px;color:#D8E0DA">every brand needs a jingle</div>
+  <div class="abs c-b pill" style="top:1180px;left:0;right:0;margin:0 auto;width:fit-content;padding:24px 70px;font-size:44px;font-weight:900;background:var(--lime);color:#030403">Follow</div>
+  <div class="abs c-m" style="left:640px;top:1300px;opacity:0">${CUR}</div></div>`);
+scenesEl.appendChild(vCta);
+function rCta(t,el){rise($('.c-t',el),t,0,.3,20); $$('.c-g',el).forEach((g2,i)=>pop(g2,t,.1+i*.08,.35,.6));
+  rise($('.c-f',el),t,.5,.4,30); rise($('.c-s',el),t,.7,.4,30); pop($('.c-b',el),t,.9,.4,.6);
+  const tap=2.2; const m=$('.c-m',el); m.style.opacity=clamp(P(t,1.3,.2)); m.style.transform=`translate(${(1-eo(P(t,1.3,.8)))*200}px,${(1-eo(P(t,1.3,.8)))*160}px) scale(${t>tap&&t<tap+.15?.85:1})`;
+  const b=$('.c-b',el); if(t>=tap){b.innerHTML='Following ✓'; b.style.background='rgba(255,255,255,.12)'; b.style.color='#fff'; b.style.border='2px solid rgba(255,255,255,.3)';}}
+
+const VL=[
+  {el:vFeed,a:0,b:ST('k1')-.12,r:rFeed},
+  {el:vTruck,a:ST('k1')-.12,b:ST('f0')-.12,r:rTruck},
+  {el:vFix,a:ST('f0')-.12,b:ST('f1a')-.12,r:rFix},
+  {el:vStep,a:ST('f1a')-.12,b:ST('y1')-.12,r:rStep},
+  {el:vPay,a:ST('y1')-.12,b:ST('r1')-.12,r:rPay},
+  {el:vRec,a:ST('r1')-.12,b:ST('c1')-.12,r:rRec},
+  {el:vCta,a:ST('c1')-.12,b:END+1,r:rCta},
+];
+const PAYA=ST('y1')-.12;
+const PS=[ST('f1a')-.12,ST('f2a')-.12,ST('f3a')-.12,ST('y1')-.12];
+const NOCAP=['r1','c1'];
+
+/* captions */
+const capWords=[];
+S.forEach(s=>s.words.forEach((w,k)=>{const nx=s.words[k+1];capWords.push({w:w.w.replace(/[.,]$/,''),s:w.s,e:nx?nx.s:s.start+s.dur,seg:s.key,brk:/[.,!?]$/.test(w.w)});}));
+const chunks=[];let cur=[];
+capWords.forEach((w,i)=>{cur.push(w);const nx=capWords[i+1];if(cur.length>=3||w.brk||!nx||nx.seg!==w.seg){chunks.push(cur);cur=[];}});
+function renderBg(t){
+  st($('#b1'),{left:`${300+Math.sin(t*.35)*180}px`,top:`${200+Math.cos(t*.28)*160}px`});
+  st($('#b2'),{left:`${500+Math.cos(t*.3)*200}px`,top:`${1300+Math.sin(t*.4)*180}px`});
+  st($('#b3'),{left:`${100+Math.sin(t*.5+1)*120}px`,top:`${900+Math.cos(t*.45)*200}px`});
+  st($('#grid'),{transform:`translateY(${(t*30)%90}px)`});
+}
+const cuts=VL.map(v=>v.a).filter(x=>x>0);
+window.seek=function(t){
+  renderBg(t);
+  HL.forEach((h,i)=>{const b=i+1<HL.length?HL[i+1].a:END+1; const el=hlEls[i]; const vis=t>=h.a&&t<b; el.style.display=vis?'block':'none'; if(!vis)return;
+    if($('.h-l',el)) rise($('.h-l',el),t-h.a,0,.25,16);
+    $$('.h-w',el).forEach(x=>{const at=+x.dataset.at; const p=eo5(P(t,Math.max(h.a,at-.06),.25)); st(x,{opacity:p,transform:`scale(${lerp(1.2,1,p)})`,filter:`blur(${(1-p)*10}px)`});});
+    if($('.h-n',el)) $('.h-n',el).textContent='+'+Math.round(340*eo(P(t,W('p1',/^three/)-.05,1.2)))+'%';
+  });
+  VL.forEach(v=>{const vis=t>=v.a&&t<v.b; v.el.style.display=vis?'block':'none'; if(!vis)return; const lt=t-v.a;
+    if(v.a>0){const p=eo5(P(lt,0,.3)); st(v.el,{transform:`scale(${lerp(1.05,1,p)})`,opacity:p});} v.r(lt,v.el);});
+  [...$('#prog').children].forEach((s,i)=>{s.firstChild.style.width=`${clamp((t-PS[i])/(PS[i+1]-PS[i]))*100}%`;});
+  st($('#prog'),{opacity:t<PS[0]-.2?0:t<PS[0]+.2?eo(P(t,PS[0]-.2,.4)):(t>PS[3]?1-eo(P(t,PS[3],.3)):1)});
+  const cap=$('#cap'); const ch=chunks.find(c=>t>=c[0].s-.05&&t<c[c.length-1].e+.08);
+  if(!ch||NOCAP.includes(ch[0].seg)){cap.innerHTML='';} else {
+    const pin=eo5(P(t,ch[0].s-.05,.18));
+    cap.innerHTML=ch.map(w=>{const on=t>=w.s&&t<w.e+.05; return `<span style="color:${on?'#22E06F':'#fff'};transform:scale(${on?1.08:1})">${w.w}</span>`}).join(' ');
+    st(cap,{transform:`translateY(${(1-pin)*30}px) scale(${lerp(.9,1,pin)})`,opacity:pin});
+  }
+  let fl=0, wy=-2400; cuts.forEach(c=>{const d=Math.abs(t-c); if(d<.08) fl=Math.max(fl,(1-d/.08)*.3);});
+  const pw=PAYA; if(Math.abs(t-pw)<.21){wy=lerp(1920,-2400,eio((t-pw+.21)/.42));}
+  $('#flash').style.opacity=fl; $('#wipe').style.top=`${wy}px`;
+  return true;
+};
+window.__ready=document.fonts.ready.then(()=>true);
+</script></body></html>
