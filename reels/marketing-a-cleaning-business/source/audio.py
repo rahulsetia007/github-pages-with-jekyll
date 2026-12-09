@@ -65,45 +65,54 @@ def jingle(at, g=.35):
         l = int(.32 * sr); et = np.arange(l) / sr
         tone = (np.sin(2 * np.pi * midi(m) * et) + .3 * np.sin(4 * np.pi * midi(m) * et)) * np.exp(-et * 7)
         place(sfx, tone, at + k * .2, g)
-# PAIN: icons pop, "no results" thuds
-e = wt('p1', 'everything')
-for k in range(6): tick(e - .2 + k * .1, 1800 + k * 100, .12)
-n = wt('p1', 'nothing')
-for k in range(5): tick(n + k * .12, 700, .14)
-# splash helper: short filtered noise burst
-def splash(at, g=.3):
-    l = int(.35 * sr); et = np.arange(l) / sr
-    x = rng.standard_normal(l) * np.exp(-et * 14)
-    x = sosfilt(butter(2, [800, 5000], 'bandpass', fs=sr, output='sos'), x)
-    place(sfx, x / (np.max(np.abs(x)) + 1e-9), at, g)
-# POKE: cast splash, hours and money ticks, empty-bucket thud
-splash(wt('k1', 'fishing'), .3)
-h = wt('k2', 'hours')
-for k in range(8): tick(h + k * .3, 1500, .08)
-m = wt('k2', 'money')
-for k in range(8): tick(m + k * .28, 2600, .08)
+# PAIN: silent phone thud, typing, results, "not found"
 hl2 = int(.5 * sr); ht2 = np.arange(hl2) / sr
 thud = np.sin(2 * np.pi * (60 * ht2 + 60 * (1 - np.exp(-ht2 * 25)) / 25)) * np.exp(-ht2 * 8)
-place(sfx, thud, wt('k2', 'empty'), .4)
+place(sfx, thud, wt('p1', 'ringing'), .35)
+q0 = wt('p2', 'customers') - .1
+for k in range(16): tick(q0 + k * .062, 3000 + (k % 3) * 300, .05)
+s0 = wt('p2', 'searching')
+for k in range(3): tick(s0 + .2 + k * .18, 2000, .12)
+place(sfx, thud, wt('p2', "can't"), .3)
+# POKE: houses go dark, porch light click, footsteps, knock knock
+e0 = wt('k1', 'Every')
+for k in range(5): tick(e0 + k * .12, 700, .1)
+tick(wt('k1', 'porch'), 3600, .3)
+w0 = S['k2']['start'] - .3
+for k in range(5): tick(w0 + k * .17, 500, .12)
+kn = wt('k2', 'knock')
+ln = int(.09 * sr); lt = np.arange(ln) / sr
+knock = np.sin(2 * np.pi * 180 * lt) * np.exp(-lt * 45) + .4 * np.random.default_rng(1).standard_normal(ln) * np.exp(-lt * 80)
+for dt in (0, .17, .55, .72): place(sfx, knock, kn + dt, .55)
+tick(wt('k2', 'Google'), 2400, .2)
 # FIX
-th = wt('f0', 'three')
-for k in range(3): tick(th + k * .18, 2200 + k * 200, .2)
-tick(wt('f1b', 'Pick'), 2800, .25); tick(wt('f1b', 'What'), 2000, .2); tick(wt('f1b', 'keeps'), 2000, .2)
-tick(wt('f2b', 'offer'), 2400, .22)
-for pre in ['clear', 'fair']:
-    c = wt('f2b', pre)
-    if c: tick(c, 2800, .25)
-ac = [w['s'] for w in S['f2b']['words'] if w['w'].rstrip('.,') == 'act']
-if ac: tick(ac[0], 2800, .25)
-splash(wt('f3b', 'Google') + .3, .28); splash(wt('f3b', 'Instagram') + .3, .28)
-# PAYOFF: bites and a filling bucket
-f0 = wt('y1', 'fish'); b0 = wt('y1', 'bait'); c0 = wt('y1', 'count')
-for b in [f0 + .1, f0 + .9, b0 - .1, b0 + .6, c0]:
-    splash(b + .6, .25); tick(b + 1.1, 3000, .18)
-ev = wt('y1', 'every')
-for k in range(4): tick(ev + k * .35, 2200, .14)
+for pre in ['relevance', 'distance', 'prominence']:
+    c = wt('f0', pre)
+    if c: tick(c, 2200, .2)
+h0 = wt('f0', "Here's")
+for k in range(3): tick(h0 + k * .18, 2400 + k * 200, .18)
+for pre in ['service', 'areas', 'hours', 'photos']:
+    c = wt('f1b', pre)
+    if c: tick(c, 2600, .2)
+tick(wt('f1b', 'photos') + .35, 3600, .3)
+tick(wt('f2b', 'Send'), 1800, .25)
+sp = wt('f2b', 'sparkles')
+for k in range(3): tick(sp - .1 + k * .35, 3000, .18)
+b0 = wt('f3a', 'before')
+for k in range(8): tick(b0 + k * .18, 1600 + k * 120, .07)
+for k in range(5): tick(wt('f3b', 'Nothing') + k * .1, 4200 - k * 200, .1)
+tick(wt('f3b', 'profile'), 2400, .2); tick(wt('f3b', 'Instagram'), 2600, .2)
+# PAYOFF: light click, footsteps, phone rings
+tick(wt('y1', 'light'), 3600, .3)
+pe = wt('y1', 'People')
+for k in range(6): tick(pe + k * .2, 500, .1)
+tick(wt('y1', 'proof'), 2800, .22)
+r0 = wt('y1', 'ringing') - .3
+rl = int(.9 * sr); rt = np.arange(rl) / sr
+ring = (np.sin(2 * np.pi * 1300 * rt) + np.sin(2 * np.pi * 1700 * rt)) * (np.sin(2 * np.pi * 20 * rt) > 0) * np.exp(-rt * 1.5)
+place(sfx, ring / 2, r0, .25)
 # RECAP
-for pre in ["Who's", "What's", "Where's", 'count']:
+for pre in ['Complete', 'Get', 'Post']:
     c = wt('r1', pre)
     if c: tick(c, 2600, .22); tick(c + .06, 3300, .16)
 tick(S['c1']['start'] - .12 + 2.2, 2200, .35)

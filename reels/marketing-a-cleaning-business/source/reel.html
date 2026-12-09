@@ -1,0 +1,304 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Marketing a cleaning business (trending #5): the porch light metaphor, house teaching style. Pain, Poke, Fix, Payoff, Recap, CTA. -->
+<style>
+@font-face{font-family:Inter;src:url(fonts/Inter.ttf);font-weight:100 900}
+@font-face{font-family:Mont;src:url(fonts/Montserrat.ttf);font-weight:100 900}
+@font-face{font-family:Mono;src:url(fonts/SpaceMono-Bold.ttf)}
+@font-face{font-family:ISerif;src:url(fonts/InstrumentSerif-Italic.ttf);font-style:normal;font-weight:400}
+:root{
+  --ink:#030403; --ink2:#0A0D0B; --line:rgba(255,255,255,.08);
+  --text:#F5F8F6; --muted:#8A938C; --lime:#22E06F; --violet:#0E7A3C; --deep:#06331A;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--ink)}
+body{font-family:Inter,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:-200px}
+.blob{position:absolute;border-radius:50%;filter:blur(140px);opacity:.42}
+.grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:90px 90px;-webkit-mask-image:radial-gradient(ellipse 70% 55% at 50% 45%,#000 30%,transparent 80%);opacity:.55}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 45%,transparent 55%,rgba(0,0,0,.65) 100%);pointer-events:none}
+.scene{position:absolute;inset:0;will-change:transform,filter,opacity}
+.abs{position:absolute}
+.mono{font-family:Mono,monospace;letter-spacing:.04em}
+#prog{position:absolute;top:118px;left:90px;right:90px;display:flex;gap:12px}
+#prog .seg{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
+#prog .seg i{display:block;height:100%;width:0;background:var(--lime);border-radius:8px;box-shadow:0 0 18px var(--lime)}
+.card{position:absolute;left:90px;width:900px;border-radius:44px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.14);box-shadow:0 40px 120px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(30px);overflow:hidden}
+.pill{display:inline-flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;font-weight:700;font-size:30px}
+.title{font-family:Mont;font-weight:900;font-size:128px;line-height:.92;letter-spacing:-.035em}
+.sub{font-size:44px;font-weight:500;color:#C8D0CA;line-height:1.25}
+.sub b{color:var(--lime);font-weight:800}
+.bar{height:22px;border-radius:12px;background:rgba(255,255,255,.14)}
+#cap{position:absolute;left:60px;right:60px;top:1500px;text-align:center;font-family:Mont;font-weight:900;font-size:66px;line-height:1.1;letter-spacing:-.01em;text-transform:uppercase}
+#cap span{display:inline-block;margin:0 10px;text-shadow:0 6px 30px rgba(0,0,0,.7)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}
+#wipe{position:absolute;left:0;right:0;height:2400px;top:-2400px;background:var(--lime)}
+.ghost{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.16)}
+.tile{display:inline-flex;align-items:center;justify-content:center;flex:none;background:#fff;color:#030403;font-family:Mont;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style></head>
+<body><div id="stage">
+  <div class="bg" id="bg">
+    <div class="blob" id="b1" style="width:900px;height:900px;background:var(--violet)"></div>
+    <div class="blob" id="b2" style="width:800px;height:800px;background:var(--deep)"></div>
+    <div class="blob" id="b3" style="width:600px;height:600px;background:var(--lime);opacity:.18"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div id="scenes"></div>
+  <div id="prog"></div>
+  <div id="cap"></div>
+  <div id="wipe"></div>
+  <div id="flash"></div>
+  <div class="vig"></div>
+</div>
+<script>
+const D = window.__DATA__;
+const $ = (s,el=document)=>el.querySelector(s);
+const $$ = (s,el=document)=>[...el.querySelectorAll(s)];
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const eo=t=>1-Math.pow(1-clamp(t),3);
+const eo5=t=>1-Math.pow(1-clamp(t),5);
+const eio=t=>{t=clamp(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+const back=t=>{t=clamp(t);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const P=(t,a,d)=>clamp((t-a)/d);
+function st(el,o){for(const k in o) el.style[k]=o[k];}
+function pop(el,t,a,d=.45,from=.6){const p=P(t,a,d);st(el,{opacity:clamp(p*3),transform:`scale(${lerp(from,1,back(p))})`});}
+function rise(el,t,a,d=.5,dy=60){const p=eo(P(t,a,d));st(el,{opacity:p,transform:`translateY(${(1-p)*dy}px)`,filter:`blur(${(1-p)*10}px)`});}
+function typed(el,txt,t,a,cps=26){const n=Math.floor(clamp((t-a)*cps,0,txt.length));el.textContent=txt.slice(0,n);return n<txt.length;}
+function mk(html){const d=document.createElement('div');d.innerHTML=html.trim();return d.firstChild;}
+const scenesEl=$('#scenes');
+
+/* ---------- content: teaching shots (house delivery). Each visual stays up and changes state on the spoken words. ---------- */
+const S=D.segs, segBy=Object.fromEntries(S.map(s=>[s.key,s]));
+const W=(seg,re,n=0)=>{const ws=segBy[seg].words.filter(x=>re.test(x.w));return ws[n]?ws[n].s:null;};
+const ST=k=>segBy[k].start;
+const END=D.end;
+let _gid=0;
+const LT=(svg,size,r)=>{const id='g'+(++_gid);return `<span class="tile" style="width:${size}px;height:${size}px;border-radius:${r}px;padding:${Math.round(size*.17)}px;background:#fff">${svg.replace(/igg/g,id)}</span>`;};
+const LOGO_G=`<svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#4285F4" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg>`;
+const DOC=`<svg width="100%" height="100%" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="none" stroke="#030403" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 2v5h5M9 12h7M9 16h7" stroke="#030403" stroke-width="2.2"/></svg>`;
+const TICK=(s=34,c='#030403')=>`<svg width="${s}" height="${s}" viewBox="0 0 26 26"><path d="M4 14l6 6L22 6" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CARD='background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.16);border-radius:40px';
+
+/* ---------- headline: the spoken words, each blurs in when it is said ---------- */
+const LOGO_IG=`<svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs><linearGradient id="igg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset=".35" stop-color="#FA7E1E"/><stop offset=".6" stop-color="#D62976"/><stop offset=".85" stop-color="#962FBF"/><stop offset="1" stop-color="#4F5BD5"/></linearGradient></defs><path fill="url(#igg)" d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></svg>`;
+const g=(txt,at,lime)=>`<span class="h-w" data-at="${at}" style="display:inline-block;${lime?'color:var(--lime)':''}">${txt}</span>`;
+const L=t=>`<b style="color:var(--lime)">${t}</b>`;
+const HL=[
+  {a:0, lead:'run a cleaning business?', size:112, big:g("PHONE ISN'T",W('p1',/^phone/))+'<br>'+g('RINGING?',W('p1',/^ringing/),1)},
+  {a:ST('p2')-.12, lead:'your customers are searching', size:116, big:g("THEY CAN'T",W('p2',/^can't/))+'<br>'+g('FIND YOU.',W('p2',/^find/),1)},
+  {a:ST('k1')-.12, lead:'picture a street at night', size:110, big:g('EVERY HOUSE',W('k1',/^Every/))+'<br>'+g('IS DARK…',W('k1',/^dark/)), sub:g('except the one with the '+L('porch light on.'),W('k1',/^except/))},
+  {a:ST('k2')-.12, lead:"that's who gets the knock", size:104, big:g('ON GOOGLE,',W('k2',/^Google/))+'<br>'+g("THAT'S NOT YOU.",W('k2',/^not/),1)},
+  {a:ST('f0')-.12, lead:'google says local results depend on', size:84, big:g('RELEVANCE.',W('f0',/^relevance/))+'<br>'+g('DISTANCE.',W('f0',/^distance/))+'<br>'+g('PROMINENCE.',W('f0',/^prominence/),1)},
+  {a:W('f0',/^Here's/)-.12, lead:"here's how to", size:116, big:g('TURN YOUR',W('f0',/^turn/))+'<br>'+g('LIGHT ON.',W('f0',/^light/),1)},
+  {a:ST('f1a')-.12, lead:'step one · fill in your', size:92, big:g('GOOGLE BUSINESS',W('f1a',/^Google/))+'<br>'+g('PROFILE.',W('f1a',/^Profile/),1), sub:g(L('completely.'),W('f1a',/^completely/))},
+  {a:ST('f1b')-.12, lead:'every', size:96, big:g('SERVICES.',W('f1b',/^service/))+' '+g('AREAS.',W('f1b',/^areas/))+'<br>'+g('HOURS.',W('f1b',/^hours/))+' '+g('PHOTOS.',W('f1b',/^photos/),1)},
+  {a:ST('f2a')-.12, lead:'step two · ask for a', size:116, big:g('REVIEW',W('f2a',/^review/),1)+'<br>'+g('EVERY CLEAN.',W('f2a',/^every/))},
+  {a:ST('f2b')-.12, lead:'send the link', size:124, big:g('SAME DAY.',W('f2b',/^same/),1), sub:g('and '+L('reply to every review.'),W('f2b',/^And/))},
+  {a:ST('f3a')-.12, lead:'step three · post', size:104, big:g('BEFORE &amp;',W('f3a',/^before/))+'<br>'+g('AFTERS.',W('f3a',/^after/),1), sub:g('every week.',W('f3a',/^every/))},
+  {a:ST('f3b')-.12, lead:'on your profile and on instagram', size:100, big:g('NOTHING SELLS',W('f3b',/^Nothing/))+'<br>'+g('LIKE A CLEAN.',W('f3b',/^like/),1)},
+  {a:ST('y1')-.12, lead:'now your porch light is on', size:104, big:g('YOUR PHONE',W('y1',/^phone/))+'<br>'+g('STARTS RINGING.',W('y1',/^starts/),1), sub:g('people search, '+L('they see the proof.'),W('y1',/^People/))},
+  {a:ST('r1')-.12, lead:'recap · save this', size:92, big:g('PROFILE.',W('r1',/^profile/))+' '+g('REVIEWS.',W('r1',/^reviews/))+'<br>'+g('BEFORE &amp; AFTERS.',W('r1',/^before/),1)},
+  {a:ST('c1')-.12, cta:true},
+];
+const hlEls=HL.map(h=>{const e=mk(`<div class="scene">${h.cta?'':`<div class="abs" style="top:210px;left:30px;right:30px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+  ${h.lead?`<div class="h-l mono" style="font-size:38px;color:#AEB7B0;text-transform:lowercase">${h.lead}</div>`:''}
+  <div class="h-b" style="font:900 ${h.size||118}px/.95 Mont;letter-spacing:-.035em;text-transform:uppercase">${h.big}</div>
+  ${h.sub?`<div class="h-s" style="font:700 44px Inter;color:#C8D0CA">${h.sub}</div>`:''}</div>`}</div>`);scenesEl.appendChild(e);return e;});
+
+const CUR=`<svg width="70" height="70" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#030403" stroke-width="1.5"/></svg>`;
+const WARM='#FFD27A';
+const PERS=(c='#F5F8F6',w=46)=>`<svg width="${w}" height="${w*1.6}" viewBox="0 0 40 64"><circle cx="20" cy="11" r="9" fill="${c}"/><path d="M6 60 L8 32 Q20 22 32 32 L34 60 Z" fill="${c}"/></svg>`;
+
+/* ---------- the street (poke + payoff) ---------- */
+const HX=[40,230,420,610,800];
+const street=(cls)=>`<div class="abs st ${cls}" style="left:40px;right:40px;top:650px;height:760px;border-radius:44px;overflow:hidden;background:linear-gradient(#060B14,#0A1A14 75%);border:1.5px solid rgba(255,255,255,.12)">
+  <i style="position:absolute;right:80px;top:60px;width:90px;height:90px;border-radius:50%;background:#E8EEF0;box-shadow:0 0 60px rgba(232,238,240,.35)"></i>
+  ${Array.from({length:14},(_,i)=>`<i style="position:absolute;left:${(i*137)%960+20}px;top:${(i*53)%200+30}px;width:4px;height:4px;border-radius:50%;background:#fff;opacity:.5"></i>`).join('')}
+  <div style="position:absolute;left:0;right:0;bottom:0;height:150px;background:#151A17"><i style="position:absolute;left:0;right:0;top:70px;height:8px;background:repeating-linear-gradient(90deg,#3A403C 0 60px,transparent 60px 110px)"></i></div>
+  ${HX.map((x,i)=>`<div class="hs" data-i="${i}" style="position:absolute;left:${x}px;bottom:150px;width:170px;height:200px">
+     <i class="gl" style="position:absolute;left:-60px;top:20px;width:290px;height:290px;border-radius:50%;background:radial-gradient(circle,rgba(255,210,122,.55),rgba(255,210,122,0) 62%);opacity:0"></i>
+     <i style="position:absolute;left:-12px;top:-86px;width:194px;height:90px;background:#26302A;clip-path:polygon(50% 0,100% 100%,0 100%)"></i>
+     <div style="position:absolute;inset:0;background:#1B231E;border:2px solid #26302A"></div>
+     <i class="wn" style="position:absolute;left:22px;top:34px;width:44px;height:44px;border-radius:6px;background:${WARM};opacity:.85"></i>
+     <i class="wn" style="position:absolute;right:22px;top:34px;width:44px;height:44px;border-radius:6px;background:${WARM};opacity:.85"></i>
+     <i style="position:absolute;left:63px;bottom:0;width:44px;height:84px;border-radius:6px 6px 0 0;background:#0C110E"></i>
+     <i class="pl" style="position:absolute;left:79px;top:94px;width:12px;height:12px;border-radius:50%;background:#3A403C"></i>
+     <span class="tg pill" style="position:absolute;left:50%;top:-150px;transform:translateX(-50%);font-size:24px;font-weight:900;white-space:nowrap;padding:6px 16px;opacity:0"></span></div>`).join('')}
+  <div class="ps" style="position:absolute;bottom:130px;left:-80px">${PERS()}</div>
+  <div class="kn pill" style="position:absolute;left:560px;top:250px;background:#F5F8F6;color:#030403;font-size:28px;font-weight:900;opacity:0">✊ knock knock</div>
+  <div class="gt" style="position:absolute;left:640px;top:170px;opacity:0">${LT(LOGO_G,58,16)}</div>
+</div>`;
+function houseLight(h,on,flick){const v=on*(flick?1:1); $('.gl',h).style.opacity=v; $('.pl',h).style.background=v>.3?WARM:'#3A403C'; $('.pl',h).style.boxShadow=v>.3?`0 0 24px ${WARM}`:'none';}
+
+/* ---------- V1: pain: silent phone + search without you ---------- */
+const RES=[['Sparkle Clean Co.','★ 4.9'],['Fresh Home Maids','★ 4.8'],['Shine Team','★ 4.7']];
+const vPain=mk(`<div class="scene"><div class="abs pc" style="left:60px;right:60px;top:690px;padding:32px;${CARD}">
+  <div class="pc1" style="display:flex;align-items:center;justify-content:space-between;padding:20px 26px;border-radius:24px;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.16)">
+    <span style="font:800 34px Inter">📵 Calls today</span><span style="font:900 64px Mont">0</span></div>
+  <div style="margin-top:22px;display:flex;align-items:center;gap:14px;padding:20px 26px;border-radius:999px;background:#F5F8F6;color:#030403">${LT(LOGO_G,46,12)}<span class="q" style="font:700 32px Inter"></span><i class="qc" style="display:inline-block;width:3px;height:34px;background:#030403"></i></div>
+  <div style="margin-top:18px;display:flex;flex-direction:column;gap:12px">${RES.map(([n,s])=>`<div class="rr2" style="display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-radius:20px;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.14);opacity:0"><span style="font:800 32px Inter">${n}</span><span style="font:800 28px Inter;color:${WARM}">${s}</span></div>`).join('')}
+    <div class="nf" style="padding:18px 24px;border-radius:20px;border:3px dashed rgba(245,248,246,.6);font:800 32px Inter;color:#F5F8F6;opacity:0">Your business · not found ✕</div></div>
+  <div class="mono" style="margin-top:14px;font-size:20px;color:#8E9890">EXAMPLE</div></div></div>`);
+scenesEl.appendChild(vPain);
+function rPain(t,el){const T=t; rise($('.pc',el),T,0,.35,40);
+  typed($('.q',el),'house cleaning near me',T,W('p2',/^customers/)-.1,16); $('.qc',el).style.opacity=Math.floor(T*3)%2;
+  $$('.rr2',el).forEach((r,i)=>rise(r,T,W('p2',/^searching/)+.2+i*.18,.3,20));
+  pop($('.nf',el),T,W('p2',/^can't/)-.05,.4,.6);
+  const p=$('.pc1',el); const sh=T>W('p1',/^ringing/)&&T<W('p1',/^ringing/)+.6; p.style.transform=sh?`translateX(${Math.sin(T*60)*5}px)`:'none';}
+
+/* ---------- V2: poke: dark street, competitor's porch light ---------- */
+const vSt=mk(`<div class="scene">${street('s1')}</div>`);
+scenesEl.appendChild(vSt);
+function rSt(t,el){const T=t+ST('k1')-.12; rise($('.st',el),t,0,.4,40);
+  const hs=$$('.hs',el); const off=W('k1',/^Every/), lit=W('k1',/^porch/);
+  hs.forEach((h,i)=>{const o=clamp(1-P(T,off+i*.12,.25)); $$('.wn',h).forEach(w=>w.style.opacity=.85*o); houseLight(h,i===3?eo(P(T,lit,.35)):0);
+    const tg=$('.tg',h); if(i===3){tg.textContent='competitor';tg.style.background=WARM;tg.style.color='#030403';tg.style.opacity=clamp(P(T,lit+.2,.3));}
+    if(i===1){tg.textContent='you';tg.style.background='rgba(255,255,255,.14)';tg.style.color='#fff';tg.style.border='2px solid rgba(255,255,255,.35)';tg.style.opacity=clamp(P(T,W('k2',/^your/)-.1,.3)); tg.style.transform=`translateX(-50%) scale(${T>=W('k2',/^not/)?1+.08*Math.sin(T*10):1})`;}});
+  const ws=ST('k2'), kn=W('k2',/^knock/); const pw=eio(P(T,ws-.3,kn-ws+.2)); const ps=$('.ps',el); ps.style.left=lerp(-80,660,pw)+'px'; ps.style.transform=`translateY(${pw>0&&pw<1?Math.abs(Math.sin(T*9))*-8:0}px)`;
+  pop($('.kn',el),T,kn-.05,.3,.6); pop($('.gt',el),T,W('k2',/^Google/)-.05,.35,.6);}
+
+/* ---------- V3: fix intro ---------- */
+const STEPS=['Complete your profile','Reviews after every clean','Before &amp; afters'];
+const vFix=mk(`<div class="scene">
+  <div class="abs" style="left:60px;right:60px;top:720px;display:flex;justify-content:center;gap:16px">${['Relevance','Distance','Prominence'].map(x=>`<span class="ft pill" style="background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.3);font-size:32px;font-weight:900;opacity:0">${x}</span>`).join('')}</div>
+  <div class="abs fcr mono" style="left:0;right:0;top:800px;text-align:center;font-size:22px;color:#8E9890;opacity:0">SOURCE: GOOGLE BUSINESS PROFILE HELP</div>
+  <div class="abs" style="left:90px;right:90px;top:870px;display:flex;flex-direction:column;gap:20px">${STEPS.map((x,i)=>`<div class="fs" style="display:flex;align-items:center;gap:24px;padding:26px 32px;border-radius:28px;${CARD};opacity:0"><span class="tile" style="width:76px;height:76px;border-radius:22px;font:900 38px Mont">${i+1}</span><span style="font:800 42px Inter">${x}</span></div>`).join('')}</div></div>`);
+scenesEl.appendChild(vFix);
+function rFix(t,el){const T=t+ST('f0')-.12; const cs=[/^relevance/,/^distance/,/^prominence/];
+  $$('.ft',el).forEach((f,i)=>pop(f,T,W('f0',cs[i])-.05,.35,.6)); rise($('.fcr',el),T,W('f0',/^prominence/)+.3,.3,10);
+  $$('.fs',el).forEach((c,i)=>pop(c,T,W('f0',/^Here's/)+i*.18,.4,.6));}
+
+/* ---------- V4: steps card ---------- */
+const FIELDS=[['Services','Deep clean · Move-out · Weekly',/^service/],['Areas you clean','Downtown · Westside · 15 km',/^areas/],['Hours','Mon–Sat · 8am–6pm',/^hours/],['Real photos','12 photos of real jobs',/^photos/]];
+const REV=[['Sarah M.','Spotless kitchen, on time!'],['James K.','Best move-out clean ever.'],['Priya R.','So easy to book. 10/10.']];
+const vStep=mk(`<div class="scene"><div class="abs sc3" style="left:60px;right:60px;top:690px;height:690px;padding:30px;${CARD}">
+  <div style="display:flex;align-items:center;gap:16px">${LT(LOGO_G,54,15)}<span class="mono st-h" style="font-size:22px;color:#8E9890"></span></div>
+  <div class="s1" style="position:absolute;left:30px;right:30px;top:110px">
+    <div style="display:flex;align-items:center;justify-content:space-between"><div><div style="font:900 40px Mont">Sparkle &amp; Shine Cleaning</div><div class="mono" style="font-size:20px;color:#8E9890">BUSINESS PROFILE · EXAMPLE</div></div>
+      <div class="mh" style="position:relative;width:110px;height:110px"><i class="mgl" style="position:absolute;left:-40px;top:-30px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,rgba(255,210,122,.6),rgba(255,210,122,0) 62%);opacity:0"></i>
+        <i style="position:absolute;left:5px;top:0;width:100px;height:44px;background:#3A403C;clip-path:polygon(50% 0,100% 100%,0 100%)"></i><i style="position:absolute;left:12px;top:42px;width:86px;height:66px;background:#26302A"></i><i class="mpl" style="position:absolute;left:49px;top:58px;width:12px;height:12px;border-radius:50%;background:#3A403C"></i></div></div>
+    <div style="margin-top:14px;height:16px;border-radius:8px;background:rgba(255,255,255,.1);overflow:hidden"><i class="pb" style="display:block;height:100%;width:0;background:#22E06F"></i></div>
+    <div style="margin-top:18px;display:flex;flex-direction:column;gap:12px">${FIELDS.map(([a,b])=>`<div class="fr" style="display:flex;align-items:center;gap:18px;padding:16px 22px;border-radius:20px;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.14)"><span class="fb" style="flex:none;width:46px;height:46px;border-radius:13px;border:4px solid #8A938C;display:flex;align-items:center;justify-content:center"></span><div><div style="font:800 32px Inter">${a}</div><div class="fv" style="font:600 24px Inter;color:#AEB7B0;opacity:0">${b}</div></div></div>`).join('')}</div></div>
+  <div class="s2" style="position:absolute;left:30px;right:30px;top:110px">
+    <div class="sm" style="margin-left:auto;width:fit-content;max-width:760px;padding:20px 26px;border-radius:30px 30px 8px 30px;background:#22E06F;color:#030403;font:800 30px/1.3 Inter">Thanks for choosing us! 🧽 Mind leaving a quick review? 🔗 g.page/review</div>
+    <div class="sd mono" style="margin-top:8px;text-align:right;font-size:22px;color:#22E06F;opacity:0">SENT · SAME DAY</div>
+    <div style="margin-top:16px;display:flex;flex-direction:column;gap:12px">${REV.map(([n,r])=>`<div class="rv" style="padding:16px 22px;border-radius:20px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.16);opacity:0"><div style="display:flex;justify-content:space-between"><span style="font:800 28px Inter">${n}</span><span style="font:800 26px Inter;color:${WARM}">★★★★★</span></div><div style="font:600 26px Inter;color:#C8D0CA">"${r}"</div><div class="rp" style="margin-top:6px;font:700 22px Inter;color:#22E06F;opacity:0">↳ Owner: Thank you, ${n.split(' ')[0]}! 💚</div></div>`).join('')}</div></div>
+  <div class="s3" style="position:absolute;left:30px;right:30px;top:110px">
+    <div class="ba" style="position:relative;height:330px;border-radius:24px;overflow:hidden">
+      <div style="position:absolute;inset:0;background:linear-gradient(#E9F7EF,#CDEFD9)">
+        <i style="position:absolute;left:60px;bottom:40px;width:300px;height:110px;border-radius:18px;background:#9ED8B4"></i><i style="position:absolute;left:520px;bottom:40px;width:240px;height:160px;border-radius:12px;background:#B7E4C7"></i>
+        ${[[200,60],[640,90],[420,150],[820,50]].map(([x,y])=>`<span class="sp" style="position:absolute;left:${x}px;top:${y}px;font-size:46px">✨</span>`).join('')}
+        <span class="pill" style="position:absolute;right:16px;top:16px;background:#22E06F;color:#030403;font-size:24px;font-weight:900">AFTER</span></div>
+      <div class="bf" style="position:absolute;inset:0;background:linear-gradient(#3A3530,#2A2622);clip-path:inset(0 0 0 0)">
+        <i style="position:absolute;left:60px;bottom:40px;width:300px;height:110px;border-radius:18px;background:#5A4E44"></i><i style="position:absolute;left:520px;bottom:40px;width:240px;height:160px;border-radius:12px;background:#4E453D"></i>
+        ${[[120,230,70],[300,200,50],[460,250,80],[700,210,60],[840,260,46],[380,120,40]].map(([x,y,s])=>`<i style="position:absolute;left:${x}px;top:${y}px;width:${s}px;height:${s*.6}px;border-radius:40%;background:#6E5F52;transform:rotate(${x%40-20}deg)"></i>`).join('')}
+        <span class="pill" style="position:absolute;left:16px;top:16px;background:rgba(255,255,255,.85);color:#030403;font-size:24px;font-weight:900">BEFORE</span></div>
+      <i class="hd" style="position:absolute;top:0;bottom:0;left:0;width:6px;margin-left:-3px;background:#fff;box-shadow:0 0 14px rgba(0,0,0,.4)"><b style="position:absolute;top:50%;left:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#fff;color:#030403;display:flex;align-items:center;justify-content:center;font:900 24px Inter">⇆</b></i></div>
+    <div style="margin-top:18px;display:flex;gap:16px">
+      <div class="pp" style="flex:1;display:flex;align-items:center;gap:14px;padding:16px 20px;border-radius:20px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.16);opacity:0">${LT(LOGO_G,46,12)}<div><div style="font:800 26px Inter">Profile</div><div style="font:600 22px Inter;color:#AEB7B0">+2 photos</div></div></div>
+      <div class="pp" style="flex:1;display:flex;align-items:center;gap:14px;padding:16px 20px;border-radius:20px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.16);opacity:0">${LT(LOGO_IG,46,12)}<div><div style="font:800 26px Inter">Instagram</div><div style="font:600 22px Inter;color:#AEB7B0">New post</div></div></div></div></div>
+</div></div>`);
+scenesEl.appendChild(vStep);
+for(let i=0;i<3;i++) $('#prog').appendChild(mk('<div class="seg"><i></i></div>'));
+function rStep(t,el){const T=t+ST('f1a')-.12;
+  const step=T<ST('f2a')-.12?0:T<ST('f3a')-.12?1:2;
+  $('.st-h',el).textContent=['STEP 1 · COMPLETE YOUR PROFILE','STEP 2 · REVIEWS','STEP 3 · BEFORE & AFTERS'][step];
+  ['.s1','.s2','.s3'].forEach((c,i)=>$(c,el).style.display=step===i?'block':'none');
+  if(step===0){let n=0; $$('.fr',el).forEach((r,i)=>{const on=T>=W('f1b',FIELDS[i][2])-.05; if(on)n++; const b=$('.fb',r); b.style.borderColor=on?'#22E06F':'#8A938C'; b.style.background=on?'#22E06F':'transparent'; b.innerHTML=on?TICK(28):''; $('.fv',r).style.opacity=on?1:0; r.style.borderColor=on?'rgba(34,224,111,.6)':'rgba(255,255,255,.14)';});
+    $('.pb',el).style.width=(n*25)+'%'; const lt=W('f1b',/^photos/)+.35; const f=T<lt?0:(T<lt+.6?(Math.sin(T*40)>0?1:.2):1); $('.mgl',el).style.opacity=f; $('.mpl',el).style.background=f>.5?WARM:'#3A403C';}
+  if(step===1){const sm=$('.sm',el); const p=eo(P(T,W('f2b',/^Send/)-.1,.4)); sm.style.opacity=p; sm.style.transform=`translateY(${(1-p)*30}px)`; rise($('.sd',el),T,W('f2b',/^same/)-.05,.3,10);
+    $$('.rv',el).forEach((r,i)=>{pop(r,T,W('f2b',/^sparkles/)-.1+i*.35,.35,.6); rise($('.rp',r),T,W('f2b',/^reply/)+i*.25,.3,10);});}
+  if(step===2){const a=W('f3a',/^before/), b=W('f3a',/^week/)+.2; const x=lerp(0,1,eio(P(T,a,b-a))); const w=$('.ba',el).offsetWidth||900;
+    $('.bf',el).style.clipPath=`inset(0 0 0 ${x*100}%)`; $('.hd',el).style.left=(x*w)+'px';
+    $$('.sp',el).forEach((s,i)=>s.style.transform=`scale(${.8+.3*Math.abs(Math.sin(T*3+i))})`);
+    const pp=$$('.pp',el); pop(pp[0],T,W('f3b',/^profile/)-.05,.35,.6); pop(pp[1],T,W('f3b',/^Instagram/)-.05,.35,.6);}
+}
+
+/* ---------- V5: payoff: your porch light on, people at your door, phone rings ---------- */
+const vPay=mk(`<div class="scene">${street('s2')}
+  <div class="abs cl pill" style="right:90px;top:690px;width:fit-content;background:#22E06F;color:#030403;font-size:36px;font-weight:900;opacity:0">📞 Calls this week: <span class="cn">0</span> <span style="font-size:20px;opacity:.7">EXAMPLE</span></div>
+  <div class="abs stb pill" style="left:210px;top:790px;background:${WARM};color:#030403;font-size:26px;font-weight:900;opacity:0">★★★★★ 47 reviews</div>
+  ${[0,1,2].map(i=>`<div class="abs pp2" data-i="${i}" style="top:1170px;left:-80px">${PERS('#C8D0CA',42)}</div>`).join('')}</div>`);
+scenesEl.appendChild(vPay);
+function rPay(t,el){const T=t+ST('y1')-.12; rise($('.st',el),t,0,.35,30);
+  const hs=$$('.hs',el); hs.forEach((h,i)=>{$$('.wn',h).forEach(w=>w.style.opacity=i===1||i===3?.85:.15); houseLight(h,i===3?1:(i===1?eo(P(T,W('y1',/^light/),.4)):0));
+    const tg=$('.tg',h); if(i===1){tg.textContent='you';tg.style.background='#22E06F';tg.style.color='#030403';tg.style.opacity=1;}});
+  $('.ps',el).style.display='none';
+  $$('.pp2',el).forEach((p,i)=>{const a=W('y1',/^People/)+i*.35; const x=lerp(-80,290+i*-70,eo(P(T,a,1.1))); p.style.left=(40+x)+'px'; p.style.transform=`translateY(${P(T,a,1.1)<1&&T>a?Math.abs(Math.sin(T*9))*-8:0}px)`;});
+  pop($('.stb',el),T,W('y1',/^proof/)-.05,.35,.6);
+  const r=W('y1',/^ringing/)-.3; const c=$('.cl',el); pop(c,T,r,.35,.6); $('.cn',el).textContent=Math.round(12*eo(P(T,r,1.2)));
+  if(T>r) c.style.transform+=` rotate(${Math.sin(T*40)*(T<r+1.2?2:0)}deg)`;}
+
+/* ---------- recap ---------- */
+const RC=[['Complete your Google Business Profile',/^Complete/],['Get a review after every clean',/^Get/],['Post before &amp; afters every week',/^Post/]];
+const vRec=mk(`<div class="scene"><div class="abs" style="left:70px;right:70px;top:720px;display:flex;flex-direction:column;gap:22px">${RC.map(([x])=>`<div class="rr" style="display:flex;align-items:center;gap:22px;padding:28px;border-radius:26px;border:2px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06)"><span class="rb" style="flex:none;width:60px;height:60px;border-radius:16px;border:4px solid #8A938C;display:flex;align-items:center;justify-content:center"></span><span style="font:800 36px Inter">${x}</span></div>`).join('')}</div></div>`);
+scenesEl.appendChild(vRec);
+function rRec(t,el){const T=t+ST('r1')-.12; $$('.rr',el).forEach((r,i)=>{rise(r,t,.1+i*.1,.35,30); const on=T>=W('r1',RC[i][1])-.05; const b=$('.rb',r);
+  b.style.borderColor=on?'#22E06F':'#8A938C'; b.style.background=on?'#22E06F':'transparent'; b.innerHTML=on?TICK(36):''; r.style.borderColor=on?'rgba(34,224,111,.6)':'rgba(255,255,255,.16)';});}
+
+/* ---------- CTA ---------- */
+const ANG=['Profile','Reviews','Before &amp; after','Reply'];
+const vCta=mk(`<div class="scene">
+  <div class="abs mono c-t" style="top:300px;left:0;right:0;text-align:center;font-size:32px;color:var(--lime)">SEND THIS TO A CLEANING BUSINESS</div>
+  <div class="abs" style="left:110px;right:110px;top:380px;display:grid;grid-template-columns:1fr 1fr;gap:18px">${ANG.map((a,i)=>`<div class="c-g ghost" style="border-radius:28px;padding:18px 24px;display:flex;align-items:center;gap:18px"><span class="tile" style="width:60px;height:60px;border-radius:16px;font:700 24px Mono">${String(i+1).padStart(2,'0')}</span><span style="font:800 34px Inter">${a}</span></div>`).join('')}</div>
+  <div class="abs c-f" style="top:900px;left:0;right:0;text-align:center;font:900 100px Mont;letter-spacing:-.03em">Follow for more</div>
+  <div class="abs c-s" style="top:1030px;left:0;right:0;text-align:center;font-family:ISerif;font-size:76px;color:#D8E0DA">turn your porch light on</div>
+  <div class="abs c-b pill" style="top:1180px;left:0;right:0;margin:0 auto;width:fit-content;padding:24px 70px;font-size:44px;font-weight:900;background:var(--lime);color:#030403">Follow</div>
+  <div class="abs c-m" style="left:640px;top:1300px;opacity:0">${CUR}</div></div>`);
+scenesEl.appendChild(vCta);
+function rCta(t,el){rise($('.c-t',el),t,0,.3,20); $$('.c-g',el).forEach((g2,i)=>pop(g2,t,.1+i*.08,.35,.6));
+  rise($('.c-f',el),t,.5,.4,30); rise($('.c-s',el),t,.7,.4,30); pop($('.c-b',el),t,.9,.4,.6);
+  const tap=2.2; const m=$('.c-m',el); m.style.opacity=clamp(P(t,1.3,.2)); m.style.transform=`translate(${(1-eo(P(t,1.3,.8)))*200}px,${(1-eo(P(t,1.3,.8)))*160}px) scale(${t>tap&&t<tap+.15?.85:1})`;
+  const b=$('.c-b',el); if(t>=tap){b.innerHTML='Following ✓'; b.style.background='rgba(255,255,255,.12)'; b.style.color='#fff'; b.style.border='2px solid rgba(255,255,255,.3)';}}
+
+const VL=[
+  {el:vPain,a:0,b:ST('k1')-.12,r:rPain},
+  {el:vSt,a:ST('k1')-.12,b:ST('f0')-.12,r:rSt},
+  {el:vFix,a:ST('f0')-.12,b:ST('f1a')-.12,r:rFix},
+  {el:vStep,a:ST('f1a')-.12,b:ST('y1')-.12,r:rStep},
+  {el:vPay,a:ST('y1')-.12,b:ST('r1')-.12,r:rPay},
+  {el:vRec,a:ST('r1')-.12,b:ST('c1')-.12,r:rRec},
+  {el:vCta,a:ST('c1')-.12,b:END+1,r:rCta},
+];
+const PAYA=ST('y1')-.12;
+const PS=[ST('f1a')-.12,ST('f2a')-.12,ST('f3a')-.12,ST('y1')-.12];
+const NOCAP=['r1','c1'];
+
+/* captions */
+const capWords=[];
+S.forEach(s=>s.words.forEach((w,k)=>{const nx=s.words[k+1];capWords.push({w:w.w.replace(/[.,]$/,''),s:w.s,e:nx?nx.s:s.start+s.dur,seg:s.key,brk:/[.,!?]$/.test(w.w)});}));
+const chunks=[];let cur=[];
+capWords.forEach((w,i)=>{cur.push(w);const nx=capWords[i+1];if(cur.length>=3||w.brk||!nx||nx.seg!==w.seg){chunks.push(cur);cur=[];}});
+function renderBg(t){
+  st($('#b1'),{left:`${300+Math.sin(t*.35)*180}px`,top:`${200+Math.cos(t*.28)*160}px`});
+  st($('#b2'),{left:`${500+Math.cos(t*.3)*200}px`,top:`${1300+Math.sin(t*.4)*180}px`});
+  st($('#b3'),{left:`${100+Math.sin(t*.5+1)*120}px`,top:`${900+Math.cos(t*.45)*200}px`});
+  st($('#grid'),{transform:`translateY(${(t*30)%90}px)`});
+}
+const cuts=VL.map(v=>v.a).filter(x=>x>0);
+window.seek=function(t){
+  renderBg(t);
+  HL.forEach((h,i)=>{const b=i+1<HL.length?HL[i+1].a:END+1; const el=hlEls[i]; const vis=t>=h.a&&t<b; el.style.display=vis?'block':'none'; if(!vis)return;
+    if($('.h-l',el)) rise($('.h-l',el),t-h.a,0,.25,16);
+    $$('.h-w',el).forEach(x=>{const at=+x.dataset.at; const p=eo5(P(t,Math.max(h.a,at-.06),.25)); st(x,{opacity:p,transform:`scale(${lerp(1.2,1,p)})`,filter:`blur(${(1-p)*10}px)`});});
+    if($('.h-n',el)) $('.h-n',el).textContent='+'+Math.round(340*eo(P(t,W('p1',/^three/)-.05,1.2)))+'%';
+  });
+  VL.forEach(v=>{const vis=t>=v.a&&t<v.b; v.el.style.display=vis?'block':'none'; if(!vis)return; const lt=t-v.a;
+    if(v.a>0){const p=eo5(P(lt,0,.3)); st(v.el,{transform:`scale(${lerp(1.05,1,p)})`,opacity:p});} v.r(lt,v.el);});
+  [...$('#prog').children].forEach((s,i)=>{s.firstChild.style.width=`${clamp((t-PS[i])/(PS[i+1]-PS[i]))*100}%`;});
+  st($('#prog'),{opacity:t<PS[0]-.2?0:t<PS[0]+.2?eo(P(t,PS[0]-.2,.4)):(t>PS[3]?1-eo(P(t,PS[3],.3)):1)});
+  const cap=$('#cap'); const ch=chunks.find(c=>t>=c[0].s-.05&&t<c[c.length-1].e+.08);
+  if(!ch||NOCAP.includes(ch[0].seg)){cap.innerHTML='';} else {
+    const pin=eo5(P(t,ch[0].s-.05,.18));
+    cap.innerHTML=ch.map(w=>{const on=t>=w.s&&t<w.e+.05; return `<span style="color:${on?'#22E06F':'#fff'};transform:scale(${on?1.08:1})">${w.w}</span>`}).join(' ');
+    st(cap,{transform:`translateY(${(1-pin)*30}px) scale(${lerp(.9,1,pin)})`,opacity:pin});
+  }
+  let fl=0, wy=-2400; cuts.forEach(c=>{const d=Math.abs(t-c); if(d<.08) fl=Math.max(fl,(1-d/.08)*.3);});
+  const pw=PAYA; if(Math.abs(t-pw)<.21){wy=lerp(1920,-2400,eio((t-pw+.21)/.42));}
+  $('#flash').style.opacity=fl; $('#wipe').style.top=`${wy}px`;
+  return true;
+};
+window.__ready=document.fonts.ready.then(()=>true);
+</script></body></html>
