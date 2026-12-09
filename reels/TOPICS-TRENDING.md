@@ -10,7 +10,7 @@ TikTok caption, but make the hook a pain the viewer recognises (see CLAUDE.md an
 | 2 | social media growth tactics (3.16M, +200%) | The growth tactics that actually move a small account: hooks, sends/shares, consistency, one metric to watch | social-media-growth-tactics |
 | 3 | brand marketing ideas (10.4K, +1,000%) | Make people remember you: one brand idea (a signature promise, look or phrase) and how to repeat it in every ad | brand-marketing-ideas |
 | 4 | fundamentals of digital marketing (90.6K, +1,000%) | Digital marketing in 60 seconds: audience, offer, channel, measure, with one metaphor | fundamentals-of-digital-marketing |
-| 5 | marketing a cleaning business (237K, +488%) | How a cleaning business gets local customers: Google Business Profile, local ads, before/after content | |
+| 5 | marketing a cleaning business (237K, +488%) | How a cleaning business gets local customers: Google Business Profile, local ads, before/after content | marketing-a-cleaning-business |
 | 6 | communication marketing (24.3K, +1,000%) | Say one thing clearly: one message, one audience, one call to action | |
 | 7 | entertainment marketing (281K, +75%) | Why "entertain first, sell second" works on Reels and TikTok, and how to do it for a boring business | |
 | 8 | fashion marketing (210K) | How small fashion brands sell with content: try-ons, UGC, drops and Meta catalog ads | |
