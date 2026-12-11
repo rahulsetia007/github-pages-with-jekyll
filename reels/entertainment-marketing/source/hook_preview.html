@@ -1,0 +1,118 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Hook preview: green screen reaction + climax hit + green wipe into the main dialogue -->
+<style>
+@font-face{font-family:Inter;src:url(fonts/Inter.ttf);font-weight:100 900}
+@font-face{font-family:Mont;src:url(fonts/Montserrat.ttf);font-weight:100 900}
+@font-face{font-family:Mono;src:url(fonts/SpaceMono-Bold.ttf)}
+@font-face{font-family:ISerif;src:url(fonts/InstrumentSerif-Italic.ttf);font-style:normal;font-weight:400}
+:root{
+  --ink:#030403; --ink2:#0A0D0B; --line:rgba(255,255,255,.08);
+  --text:#F5F8F6; --muted:#8A938C; --lime:#22E06F; --violet:#0E7A3C; --deep:#06331A;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--ink)}
+body{font-family:Inter,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:-200px}
+.blob{position:absolute;border-radius:50%;filter:blur(140px);opacity:.42}
+.grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:90px 90px;-webkit-mask-image:radial-gradient(ellipse 70% 55% at 50% 45%,#000 30%,transparent 80%);opacity:.55}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 45%,transparent 55%,rgba(0,0,0,.65) 100%);pointer-events:none}
+.scene{position:absolute;inset:0;will-change:transform,filter,opacity}
+.abs{position:absolute}
+.mono{font-family:Mono,monospace;letter-spacing:.04em}
+#prog{position:absolute;top:118px;left:90px;right:90px;display:flex;gap:12px}
+#prog .seg{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
+#prog .seg i{display:block;height:100%;width:0;background:var(--lime);border-radius:8px;box-shadow:0 0 18px var(--lime)}
+.card{position:absolute;left:90px;width:900px;border-radius:44px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.14);box-shadow:0 40px 120px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(30px);overflow:hidden}
+.pill{display:inline-flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;font-weight:700;font-size:30px}
+.title{font-family:Mont;font-weight:900;font-size:128px;line-height:.92;letter-spacing:-.035em}
+.sub{font-size:44px;font-weight:500;color:#C8D0CA;line-height:1.25}
+.sub b{color:var(--lime);font-weight:800}
+.bar{height:22px;border-radius:12px;background:rgba(255,255,255,.14)}
+#cap{position:absolute;left:60px;right:60px;top:1500px;text-align:center;font-family:Mont;font-weight:900;font-size:66px;line-height:1.1;letter-spacing:-.01em;text-transform:uppercase}
+#cap span{display:inline-block;margin:0 10px;text-shadow:0 6px 30px rgba(0,0,0,.7)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}
+#wipe{position:absolute;left:0;right:0;height:2400px;top:-2400px;background:var(--lime)}
+.ghost{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.16)}
+.tile{display:inline-flex;align-items:center;justify-content:center;flex:none;background:#fff;color:#030403;font-family:Mont;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style></head>
+<body><div id="stage">
+  <div class="bg" id="bg">
+    <div class="blob" id="b1" style="width:900px;height:900px;background:var(--violet)"></div>
+    <div class="blob" id="b2" style="width:800px;height:800px;background:var(--deep)"></div>
+    <div class="blob" id="b3" style="width:600px;height:600px;background:var(--lime);opacity:.18"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div id="scenes"></div>
+  <div id="prog"></div>
+  <div id="cap"></div>
+  <div id="wipe"></div>
+  <div id="flash"></div>
+  <div class="vig"></div>
+</div>
+<script>
+const D = window.__DATA__;
+const $ = (s,el=document)=>el.querySelector(s);
+const $$ = (s,el=document)=>[...el.querySelectorAll(s)];
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const eo=t=>1-Math.pow(1-clamp(t),3);
+const eo5=t=>1-Math.pow(1-clamp(t),5);
+const eio=t=>{t=clamp(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+const back=t=>{t=clamp(t);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const P=(t,a,d)=>clamp((t-a)/d);
+function st(el,o){for(const k in o) el.style[k]=o[k];}
+function pop(el,t,a,d=.45,from=.6){const p=P(t,a,d);st(el,{opacity:clamp(p*3),transform:`scale(${lerp(from,1,back(p))})`});}
+function rise(el,t,a,d=.5,dy=60){const p=eo(P(t,a,d));st(el,{opacity:p,transform:`translateY(${(1-p)*dy}px)`,filter:`blur(${(1-p)*10}px)`});}
+function typed(el,txt,t,a,cps=26){const n=Math.floor(clamp((t-a)*cps,0,txt.length));el.textContent=txt.slice(0,n);return n<txt.length;}
+function mk(html){const d=document.createElement('div');d.innerHTML=html.trim();return d.firstChild;}
+const scenesEl=$('#scenes');
+
+const HOOK=2.8, OFF=3.1;            // clip length, voice start after the wipe
+const S=D.segs.map(s=>({...s,start:s.start+OFF,words:s.words.map(w=>({...w,s:w.s+OFF,e:w.e+OFF}))}));
+const segBy=Object.fromEntries(S.map(s=>[s.key,s]));
+function renderBg(t){st($('#b1'),{left:`${120+Math.sin(t*.3)*80}px`,top:`${300+Math.cos(t*.25)*90}px`});
+ st($('#b2'),{left:`${520+Math.cos(t*.2)*90}px`,top:`${1200+Math.sin(t*.3)*80}px`});
+ st($('#b3'),{left:`${600+Math.sin(t*.4)*70}px`,top:`${700+Math.cos(t*.35)*80}px`});}
+// HOOK scene
+const hook=mk(`<div class="scene">
+ <div class="abs mono hk-tag" style="left:0;right:0;top:230px;text-align:center;font-size:34px;color:var(--lime)">EVERY BUSINESS OWNER</div>
+ <div class="abs title hk-t1" style="left:0;right:0;top:292px;text-align:center;font-size:98px">YOUR CUSTOMER</div>
+ <div class="abs title hk-t2" style="left:0;right:0;top:392px;text-align:center;font-size:98px;color:var(--lime)">SEEING YOUR AD</div>
+ <img class="abs hk-clip" style="left:0;top:640px;width:1080px">
+ <div class="abs hk-ad" style="left:190px;top:1540px;width:700px;padding:34px 40px;border-radius:36px;background:#fff;color:#030403;box-shadow:0 30px 90px rgba(0,0,0,.55)">
+  <div class="mono" style="font-size:24px;color:#8A938C">SPONSORED</div>
+  <div style="font:900 96px Mont;letter-spacing:-.035em;margin-top:6px">50% OFF</div>
+  <div style="margin-top:16px;display:inline-block;padding:16px 34px;border-radius:999px;background:#0E7A3C;color:#fff;font:800 34px Inter">Buy now</div></div>
+</div>`); scenesEl.appendChild(hook);
+// MAIN opening (pain) scene
+const main=mk(`<div class="scene">
+ <div class="abs mono m-tag" style="left:0;right:0;top:230px;text-align:center;font-size:34px;color:var(--lime)">FOR EVERY BUSINESS OWNER</div>
+ <div class="abs title m-t" style="left:0;right:0;top:300px;text-align:center;font-size:112px">YOUR <span style="color:var(--lime)">ADS</span><br>LOOK LIKE <span style="color:var(--lime)">ADS</span>?</div>
+ <div class="abs m-s" style="left:0;right:0;top:540px;text-align:center;font:400 64px ISerif;color:#C8D0CA">so people scroll right past</div>
+</div>`); scenesEl.appendChild(main);
+const imgs=[...Array(84)].map((_,i)=>{const im=new Image();im.src=`hookfr/h${String(i+1).padStart(3,'0')}.png`;return im;});
+const words=S.flatMap(s=>s.words.map(w=>({...w,seg:s.key})));const chunks=[];let cur=[];
+words.forEach(w=>{cur.push(w);if(cur.length===3||/[.,?!]$/.test(w.w)){chunks.push(cur);cur=[];}}); if(cur.length)chunks.push(cur);
+window.seek=function(t){
+  renderBg(t);
+  const inHook=t<HOOK+.25; hook.style.display=inHook?'block':'none'; main.style.display=inHook?'none':'block';
+  if(inHook){
+    rise($('.hk-tag',hook),t,0,.3,20); pop($('.hk-t1',hook),t,.05,.35,.7); pop($('.hk-t2',hook),t,.25,.35,.7);
+    $('.hk-clip',hook).src=imgs[Math.min(83,Math.floor(t*30))].src;
+    const push=1.5, ad=$('.hk-ad',hook), pin=back(P(t,.1,.4));
+    const fly=eio(P(t,push,.35)); st(ad,{transform:`translateX(${fly*1300}px) rotate(${fly*25}deg) scale(${lerp(.6,1,pin)})`,opacity:clamp(pin*2)});
+    const sh=P(t,HOOK-.9,.9); st(hook,{transform:`scale(${1+sh*sh*.08}) translateX(${Math.sin(t*90)*sh*sh*10}px)`});   // build-up shake toward the hit
+  } else {
+    const lt=t-HOOK; rise($('.m-tag',main),lt,.35,.3,20); pop($('.m-t',main),lt,.4,.4,.7); rise($('.m-s',main),lt,.9,.4,30);
+  }
+  const cap=$('#cap'); const ch=chunks.find(c=>t>=c[0].s-.05&&t<c[c.length-1].e+.08);
+  if(!ch){cap.innerHTML='';} else { const pin=eo5(P(t,ch[0].s-.05,.18));
+    cap.innerHTML=ch.map(w=>{const on=t>=w.s&&t<w.e+.05;return `<span style="color:${on?'#22E06F':'#fff'};transform:scale(${on?1.08:1})">${w.w}</span>`}).join(' ');
+    st(cap,{transform:`translateY(${(1-pin)*30}px) scale(${lerp(.9,1,pin)})`,opacity:pin});}
+  let wy=-2400; if(Math.abs(t-HOOK)<.25) wy=lerp(1920,-2400,eio((t-HOOK+.25)/.5));
+  const d=Math.abs(t-HOOK); $('#flash').style.opacity=d<.1?(1-d/.1)*.5:0; $('#wipe').style.top=`${wy}px`;
+  return true;};
+window.__ready=Promise.all([document.fonts.ready,...imgs.map(i=>i.decode())]).then(()=>true);
+</script></body></html>
