@@ -1,0 +1,57 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- Communication marketing cover -->
+<style>
+@font-face{font-family:Inter;src:url(fonts/Inter.ttf);font-weight:100 900}
+@font-face{font-family:Mont;src:url(fonts/Montserrat.ttf);font-weight:100 900}
+@font-face{font-family:Mono;src:url(fonts/SpaceMono-Bold.ttf)}
+@font-face{font-family:ISerif;src:url(fonts/InstrumentSerif-Italic.ttf);font-style:normal;font-weight:400}
+:root{
+  --ink:#030403; --ink2:#0A0D0B; --line:rgba(255,255,255,.08);
+  --text:#F5F8F6; --muted:#8A938C; --lime:#22E06F; --violet:#0E7A3C; --deep:#06331A;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--ink)}
+body{font-family:Inter,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:-200px}
+.blob{position:absolute;border-radius:50%;filter:blur(140px);opacity:.42}
+.grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:90px 90px;-webkit-mask-image:radial-gradient(ellipse 70% 55% at 50% 45%,#000 30%,transparent 80%);opacity:.55}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 45%,transparent 55%,rgba(0,0,0,.65) 100%);pointer-events:none}
+.scene{position:absolute;inset:0;will-change:transform,filter,opacity}
+.abs{position:absolute}
+.mono{font-family:Mono,monospace;letter-spacing:.04em}
+#prog{position:absolute;top:118px;left:90px;right:90px;display:flex;gap:12px}
+#prog .seg{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
+#prog .seg i{display:block;height:100%;width:0;background:var(--lime);border-radius:8px;box-shadow:0 0 18px var(--lime)}
+.card{position:absolute;left:90px;width:900px;border-radius:44px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.14);box-shadow:0 40px 120px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(30px);overflow:hidden}
+.pill{display:inline-flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;font-weight:700;font-size:30px}
+.title{font-family:Mont;font-weight:900;font-size:128px;line-height:.92;letter-spacing:-.035em}
+.sub{font-size:44px;font-weight:500;color:#C8D0CA;line-height:1.25}
+.sub b{color:var(--lime);font-weight:800}
+.bar{height:22px;border-radius:12px;background:rgba(255,255,255,.14)}
+#cap{position:absolute;left:60px;right:60px;top:1500px;text-align:center;font-family:Mont;font-weight:900;font-size:66px;line-height:1.1;letter-spacing:-.01em;text-transform:uppercase}
+#cap span{display:inline-block;margin:0 10px;text-shadow:0 6px 30px rgba(0,0,0,.7)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}
+#wipe{position:absolute;left:0;right:0;height:2400px;top:-2400px;background:var(--lime)}
+.ghost{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.16)}
+.tile{display:inline-flex;align-items:center;justify-content:center;flex:none;background:#fff;color:#030403;font-family:Mont;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style><style>
+.tile{display:inline-flex}
+.giant{font:900 470px/.82 Mont;letter-spacing:-.05em;background:linear-gradient(180deg,#F5F8F6 15%,#22E06F 85%);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 60px rgba(34,224,111,.45))}
+</style></head><body><div id="stage">
+<div class="bg"><div class="blob" style="width:900px;height:900px;background:var(--violet);left:250px;top:150px"></div>
+<div class="blob" style="width:800px;height:800px;background:var(--deep);left:400px;top:1300px"></div>
+<div class="blob" style="width:600px;height:600px;background:var(--lime);opacity:.18;left:200px;top:800px"></div></div>
+<div class="grid"></div>
+<div class="abs" style="left:0;right:0;top:470px;display:flex;flex-direction:column;align-items:center;text-align:center">
+  <div class="mono" style="font-size:36px;color:var(--lime)">COMMUNICATION MARKETING</div>
+  <div class="giant" style="margin-top:26px;font-size:124px;line-height:.92;letter-spacing:-.04em;white-space:nowrap">YOUR AD SAYS<br>TOO MUCH</div>
+  <div style="margin-top:80px"><div style="position:relative;width:420px;height:260px;border-radius:33px;background:linear-gradient(160deg,#2A302C,#141815);border:4px solid #3A403C;box-shadow:0 30px 80px rgba(0,0,0,.5)">
+  <i style="position:absolute;left:75px;top:-67px;width:6px;height:84px;background:#8A938C;transform:rotate(-30deg);border-radius:3px"></i>
+  <div style="position:absolute;left:25px;top:33px;width:176px;height:176px;border-radius:50%;background:repeating-radial-gradient(circle,#0A0D0B 0 6px,#1E231F 6px 12px);border:4px solid #3A403C"></div>
+  <div style="position:absolute;right:25px;top:33px;width:168px;height:71px;border-radius:12px;background:#0A0D0B;border:3px solid #3A403C;overflow:hidden"><i style="position:absolute;top:8%;bottom:8%;width:4px;left:47%;background:#F5F8F6;border-radius:2px"></i></div>
+  <div style="position:absolute;right:58px;top:138px;width:67px;height:67px;border-radius:50%;background:#3A403C;border:4px solid #5A625C"></div></div></div>
+  <svg width="560" height="120" viewBox="0 0 560 120" style="margin-top:10px"><polyline fill="none" stroke="#8A938C" stroke-width="6" stroke-linejoin="round" points="0,36 10,64 20,48 30,69 40,71 50,21 60,16 70,90 80,38 90,36 100,105 110,57 120,90 130,58 140,73 150,29 160,72 170,93 180,62 190,82 200,75 210,21 220,83 230,68 240,42 250,18 260,93 270,58 280,80 290,94 300,79 310,98 320,51 330,87 340,55 350,99 360,94 370,24 380,27 390,35 400,102 410,54 420,71 430,42 440,61 450,50 460,47 470,68 480,68 490,96 500,76 510,99 520,92 530,104 540,75 550,30 560,92"/></svg>
+  <div style="margin-top:10px;font-family:ISerif;font-size:70px;color:#D8E0DA">one message, one person, one action</div>
+  <div class="pill" style="margin-top:30px;background:var(--lime);color:#030403;font-size:32px;font-weight:900;padding:14px 30px"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z" fill="#030403"/></svg>SAVE THIS</div>
+</div><div class="vig"></div></div></body></html>

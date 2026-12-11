@@ -65,54 +65,46 @@ def jingle(at, g=.35):
         l = int(.32 * sr); et = np.arange(l) / sr
         tone = (np.sin(2 * np.pi * midi(m) * et) + .3 * np.sin(4 * np.pi * midi(m) * et)) * np.exp(-et * 7)
         place(sfx, tone, at + k * .2, g)
-# PAIN: silent phone thud, typing, results, "not found"
+# PAIN: claim chips pop, buttons, dead click counter
+for k in range(10): tick(.1 + k * .09, 1700 + k * 90, .08)
+for k in range(4): tick(1.0 + k * .1, 2400, .12)
 hl2 = int(.5 * sr); ht2 = np.arange(hl2) / sr
 thud = np.sin(2 * np.pi * (60 * ht2 + 60 * (1 - np.exp(-ht2 * 25)) / 25)) * np.exp(-ht2 * 8)
-place(sfx, thud, wt('p1', 'ringing'), .35)
-q0 = wt('p2', 'customers') - .1
-for k in range(16): tick(q0 + k * .062, 3000 + (k % 3) * 300, .05)
-s0 = wt('p2', 'searching')
-for k in range(3): tick(s0 + .2 + k * .18, 2000, .12)
-place(sfx, thud, wt('p2', "can't"), .3)
-# POKE: houses go dark, porch light click, footsteps, knock knock
-e0 = wt('k1', 'Every')
-for k in range(5): tick(e0 + k * .12, 700, .1)
-tick(wt('k1', 'porch'), 3600, .3)
-w0 = S['k2']['start'] - .3
-for k in range(5): tick(w0 + k * .17, 500, .12)
-kn = wt('k2', 'knock')
-ln = int(.09 * sr); lt = np.arange(ln) / sr
-knock = np.sin(2 * np.pi * 180 * lt) * np.exp(-lt * 45) + .4 * np.random.default_rng(1).standard_normal(ln) * np.exp(-lt * 80)
-for dt in (0, .17, .55, .72): place(sfx, knock, kn + dt, .55)
-tick(wt('k2', 'Google'), 2400, .2)
-# FIX
-for pre in ['relevance', 'distance', 'prominence']:
+place(sfx, thud, wt('p1', 'nobody'), .35)
+# POKE: soft filtered static under the radio, cut when Hick's card arrives
+s0 = S['k1']['start'] - .12; s1 = S['k2']['start'] - .15
+L = int((s1 - s0) * sr); st = sosfilt(butter(2, [700, 3500], 'bandpass', fs=sr, output='sos'), rng.standard_normal(L))
+env = np.minimum(1, np.minimum(np.arange(L) / (.3 * sr), (L - np.arange(L)) / (.2 * sr)))
+st = st * env * (.6 + .4 * np.sin(2 * np.pi * 3 * np.arange(L) / sr)); st /= np.max(np.abs(st))
+place(sfx, st, s0, .22)
+c0 = wt('k2', 'more')
+for k in range(8): tick(c0 + k * .2, 1500 + k * 120, .1)
+nw = wt('k2', 'nobody'); place(sfx, thud, nw, .3)
+# FIX intro: dial sweep (static) then a clean tone when it locks
+tu = wt('f0', 'tune')
+L2 = int(.8 * sr); st2 = sosfilt(butter(2, [900, 3000], 'bandpass', fs=sr, output='sos'), rng.standard_normal(L2)); st2 *= np.linspace(1, 0, L2); st2 /= np.max(np.abs(st2))
+place(sfx, st2, tu, .2)
+lt = int(.6 * sr); et = np.arange(lt) / sr; place(sfx, np.sin(2 * np.pi * 880 * et) * np.exp(-et * 5), tu + .8, .25)
+for pre in ['message', 'person', 'action']:
     c = wt('f0', pre)
-    if c: tick(c, 2200, .2)
-h0 = wt('f0', "Here's")
-for k in range(3): tick(h0 + k * .18, 2400 + k * 200, .18)
-for pre in ['service', 'areas', 'hours', 'photos']:
-    c = wt('f1b', pre)
-    if c: tick(c, 2600, .2)
-tick(wt('f1b', 'photos') + .35, 3600, .3)
-tick(wt('f2b', 'Send'), 1800, .25)
-sp = wt('f2b', 'sparkles')
-for k in range(3): tick(sp - .1 + k * .35, 3000, .18)
-b0 = wt('f3a', 'before')
-for k in range(8): tick(b0 + k * .18, 1600 + k * 120, .07)
-for k in range(5): tick(wt('f3b', 'Nothing') + k * .1, 4200 - k * 200, .1)
-tick(wt('f3b', 'profile'), 2400, .2); tick(wt('f3b', 'Instagram'), 2600, .2)
-# PAYOFF: light click, footsteps, phone rings
-tick(wt('y1', 'light'), 3600, .3)
+    if c: tick(c, 2400, .2)
+# steps
+tick(wt('f1b', 'person'), 2600, .22); tick(wt('f1b', 'result'), 2900, .22)
+sn = wt('f1b', 'sentence')
+for k in range(3): tick(sn + k * .2, 900, .2)
+place(sfx, thud, wt('f2b', 'one'), .2); tick(wt('f2b', 'their'), 3000, .28)
+for pre in ['call', 'email', 'follow']:
+    c = wt('f3b', pre)
+    if c: tick(c, 700, .25)
+tick(wt('f3b', 'button'), 3000, .3)
+# PAYOFF: clean tone under the locked radio, clicks
+y0 = S['y1']['start'] - .12; L3 = int(4.2 * sr); et3 = np.arange(L3) / sr
+tone = (np.sin(2 * np.pi * 523.25 * et3) + .5 * np.sin(2 * np.pi * 659.25 * et3)) * np.minimum(1, np.minimum(et3 / .3, (4.2 - et3) / .5))
+place(sfx, tone / np.max(np.abs(tone)), y0, .08)
 pe = wt('y1', 'People')
-for k in range(6): tick(pe + k * .2, 500, .1)
-tick(wt('y1', 'proof'), 2800, .22)
-r0 = wt('y1', 'ringing') - .3
-rl = int(.9 * sr); rt = np.arange(rl) / sr
-ring = (np.sin(2 * np.pi * 1300 * rt) + np.sin(2 * np.pi * 1700 * rt)) * (np.sin(2 * np.pi * 20 * rt) > 0) * np.exp(-rt * 1.5)
-place(sfx, ring / 2, r0, .25)
+for k in range(8): tick(pe + k * .2, 2200 + (k % 2) * 400, .1)
 # RECAP
-for pre in ['Complete', 'Get', 'Post']:
+for pre in ['message', 'person', 'action']:
     c = wt('r1', pre)
     if c: tick(c, 2600, .22); tick(c + .06, 3300, .16)
 tick(S['c1']['start'] - .12 + 2.2, 2200, .35)
