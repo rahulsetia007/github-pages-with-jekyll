@@ -132,6 +132,9 @@ async function login(page) {
         if (rec) { const n = JSON.stringify(rec).match(/"(?:recommended_pool_size|recommended_size|recommendation|pool_size)"\s*:\s*(\d+)/); if (n) { recommended = Number(n[1]); break; } }
       }
       if (recommended !== null && recommended <= current) { result.skipped.push({ tracker: tr, current, recommended, reason: 'pool already at or above CallRail recommended size (alert already handled)' }); continue; }
+      if (recommended === null && tr.alert && Date.now() - new Date(tr.alert.created_at).getTime() > 3 * 3600 * 1000) {
+        result.skipped.push({ tracker: tr, current, reason: 'no CallRail recommendation and alert older than 3h (already handled by an earlier run)' }); continue;
+      }
       let target = recommended && recommended > current ? recommended : current + cfg.default_increase;
       target = Math.min(target, current + cfg.max_increase_per_run, cfg.max_pool_size);
       if (target <= current) { result.skipped.push({ tracker: tr, current, reason: 'already at max size' }); continue; }

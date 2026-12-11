@@ -31,4 +31,5 @@ else.** DM Rahul on Slack only when a pool size is actually increased.
 - Target size = CallRail's recommendation if available, else +2; capped at
   +10 per run and 50 total. Pools already at CallRail's recommended size are
   skipped, and only alerts from the last 24h are considered, so an alert is
-  never acted on twice. The only write is `PUT trackers/{id}.json {pool_size}`.
+  never acted on twice. Without a CallRail recommendation the +2 fallback is
+  used only for alerts under 3h old (the agent runs every 2 hours). The only write is `PUT trackers/{id}.json {pool_size}`.
