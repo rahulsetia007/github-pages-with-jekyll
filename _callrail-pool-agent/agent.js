@@ -82,6 +82,13 @@ async function login(page) {
         try { jsonResponses.push({ url: r.url(), body: await r.json() }); } catch {}
       }
     });
+    // In-scope pools are looked up live each run, so new pools of sheet companies are covered.
+    const live = api('GET', 'trackers.json?per_page=250&type=session&status=active');
+    if (live.code !== 200) throw new Error(`Could not list CallRail trackers (HTTP ${live.code})`);
+    cfg.trackers = live.json.trackers
+      .filter(t => Object.prototype.hasOwnProperty.call(cfg.companies, t.company.name))
+      .map(t => ({ sheet_account: cfg.companies[t.company.name], company_id: t.company.id, company_name: t.company.name, tracker_id: t.id, tracker_name: t.name.replace(/\u200b/g, '').trim() }));
+    result.pools_in_scope = cfg.trackers.length;
     await login(page);
     await page.waitForTimeout(4000);
     const pageText = await page.evaluate(() => document.body.innerText);

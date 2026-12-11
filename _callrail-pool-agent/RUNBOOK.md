@@ -24,7 +24,8 @@ else.** DM Rahul on Slack only when a pool size is actually increased.
 
 ## Safety built into agent.js
 - Dry run unless `--apply`.
-- Only trackers listed in `config.json` (built from the account sheet).
+- Only website pools of the CallRail companies listed in `config.json` (built from
+  the account sheet); pools are looked up live each run, so new ones are covered.
 - Only pools named by a current "pool too small" App Alert; ambiguous alerts are
   reported, not acted on.
 - Target size = CallRail's recommendation if available, else +2; capped at

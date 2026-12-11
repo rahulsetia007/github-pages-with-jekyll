@@ -5,160 +5,19 @@
   "max_increase_per_run": 10,
   "default_increase": 2,
   "slack_user_id": "U0BRA6F0AHY",
-  "trackers": [
-    {
-      "sheet_account": "Lendrix HVAC",
-      "company_id": "COM019c059665597456b50db7cc428837d1",
-      "company_name": "Lendrix HVAC",
-      "tracker_id": "TRK019c7848b5cf7a48853f16e8502b6376",
-      "tracker_name": "Website pool"
-    },
-    {
-      "sheet_account": "All About Care",
-      "company_id": "COM019d1cc6d90475d3b79ad04dbde689ed",
-      "company_name": "All About Care",
-      "tracker_id": "TRK01a1553784cf7437a33643a040ac1795",
-      "tracker_name": "Website pool (Edmonton)"
-    },
-    {
-      "sheet_account": "All About Care",
-      "company_id": "COM019d1cc6d90475d3b79ad04dbde689ed",
-      "company_name": "All About Care",
-      "tracker_id": "TRK019d1cc92ff370edbe2af6d4ee0700fe",
-      "tracker_name": "Website pool (Calgary)"
-    },
-    {
-      "sheet_account": "Colz Electric",
-      "company_id": "COM01985e57672778888d856603e16442a4",
-      "company_name": "Colz Electric",
-      "tracker_id": "TRK01985e583b517bb4915eb2b11bd43db6",
-      "tracker_name": "Website pool - (403) 770-3030"
-    },
-    {
-      "sheet_account": "Colz Electric",
-      "company_id": "COM01985e57672778888d856603e16442a4",
-      "company_name": "Colz Electric",
-      "tracker_id": "TRK019d4fe51f7a7b35bad025a89c52a5bb",
-      "tracker_name": "Website pool-  (587) 905-5161"
-    },
-    {
-      "sheet_account": "Manor Village",
-      "company_id": "COM01a137460efd7f0b8bd7f6a3574baba0",
-      "company_name": "The Manor Village",
-      "tracker_id": "TRK01a1f5ad7d227b9785f423efcb68e216",
-      "tracker_name": "Garrison Woods - Website pool"
-    },
-    {
-      "sheet_account": "Manor Village",
-      "company_id": "COM01a137460efd7f0b8bd7f6a3574baba0",
-      "company_name": "The Manor Village",
-      "tracker_id": "TRK01a1f5b16bad713cb3c79ec22909d184",
-      "tracker_name": "Signature Park - Website pool"
-    },
-    {
-      "sheet_account": "Manor Village",
-      "company_id": "COM01a137460efd7f0b8bd7f6a3574baba0",
-      "company_name": "The Manor Village",
-      "tracker_id": "TRK01a1f5b10f0670f6873e2f9787d70593",
-      "tracker_name": "Huntington Hills - Website pool"
-    },
-    {
-      "sheet_account": "Manor Village",
-      "company_id": "COM01a137460efd7f0b8bd7f6a3574baba0",
-      "company_name": "The Manor Village",
-      "tracker_id": "TRK01a1f5b25a4b7ab2af4568151a105bcd",
-      "tracker_name": "StayWell Manor - Website pool"
-    },
-    {
-      "sheet_account": "Manor Village",
-      "company_id": "COM01a137460efd7f0b8bd7f6a3574baba0",
-      "company_name": "The Manor Village",
-      "tracker_id": "TRK01a1f5af07e57d048deafc8bce270019",
-      "tracker_name": "Rocky Ridge - Website pool"
-    },
-    {
-      "sheet_account": "Manor Village",
-      "company_id": "COM01a137460efd7f0b8bd7f6a3574baba0",
-      "company_name": "The Manor Village",
-      "tracker_id": "TRK01a13746feb8707380377e1397484136",
-      "tracker_name": "Main Office - Website pool"
-    },
-    {
-      "sheet_account": "Manor Village",
-      "company_id": "COM01a137460efd7f0b8bd7f6a3574baba0",
-      "company_name": "The Manor Village",
-      "tracker_id": "TRK01a1f5aa3ef271fabe97e462a5831833",
-      "tracker_name": "Fish Creek Park - Website pool"
-    },
-    {
-      "sheet_account": "Manor Village",
-      "company_id": "COM01a137460efd7f0b8bd7f6a3574baba0",
-      "company_name": "The Manor Village",
-      "tracker_id": "TRK01a1f5b524ff7b989adbdce324521ae7",
-      "tracker_name": "London - Website pool"
-    },
-    {
-      "sheet_account": "Manor Village",
-      "company_id": "COM01a137460efd7f0b8bd7f6a3574baba0",
-      "company_name": "The Manor Village",
-      "tracker_id": "TRK01a1f5b3425c7d4ba38fd47e0002bffc",
-      "tracker_name": "Varsity - Website pool"
-    },
-    {
-      "sheet_account": "Manor Village",
-      "company_id": "COM01a137460efd7f0b8bd7f6a3574baba0",
-      "company_name": "The Manor Village",
-      "tracker_id": "TRK01a1f5b4264e73b08ce468cbb9acacf9",
-      "tracker_name": "Currie Green - Website pool"
-    },
-    {
-      "sheet_account": "Carstar Express",
-      "company_id": "COM019d971caefd72ee9aa5f5d056d2950b",
-      "company_name": "Car Star",
-      "tracker_id": "TRK019d971efc8f756abf03755882edfbc7",
-      "tracker_name": "Website pool"
-    },
-    {
-      "sheet_account": "Partners for Home Care",
-      "company_id": "COM019e6003ab4176da926851ad42c472f0",
-      "company_name": "Partners for Home Care",
-      "tracker_id": "TRK019e600466d87bcda49e766b3f92cd15",
-      "tracker_name": "Website pool"
-    },
-    {
-      "sheet_account": "Pete the Plumber",
-      "company_id": "COM019f6ca82bbd7eff8b793d1bb20df352",
-      "company_name": "Pete The Plumber",
-      "tracker_id": "TRK019f6ca910577e5d80323fafe707096f",
-      "tracker_name": "Website pool"
-    },
-    {
-      "sheet_account": "Force Auto Styling",
-      "company_id": "COM019d9793784675ba99772bbf4bd07c9e",
-      "company_name": "Force Auto Styling",
-      "tracker_id": "TRK019d979428c8797ca2cf9209f8d82489",
-      "tracker_name": "Website pool"
-    },
-    {
-      "sheet_account": "Elite Exteriors Pro",
-      "company_id": "COM019db1536f13713fb0d11a8dd608831c",
-      "company_name": "Elite Exteriors Pro",
-      "tracker_id": "TRK019db155bc1d76b6980fb76bb002c55c",
-      "tracker_name": "Website pool"
-    },
-    {
-      "sheet_account": "ProSolutions Hvac & Plumbing",
-      "company_id": "COM01a0349ad6f87c34aed6141f0342b2d4",
-      "company_name": "Pro Solution Inc - GrowME",
-      "tracker_id": "TRK01a0349c1b9c7cdc9a6789092c47ba9c",
-      "tracker_name": "Website pool"
-    },
-    {
-      "sheet_account": "604 Go Solar",
-      "company_id": "COM019d890d4eb27f23be8192f101367355",
-      "company_name": "604 Go Solar",
-      "tracker_id": "TRK019d891378dd7877a526cdabc2b57136",
-      "tracker_name": "Website pool"
-    }
-  ]
+  "companies": {
+    "604 Go Solar": "604 Go Solar",
+    "All About Care": "All About Care",
+    "Car Star": "Carstar Express",
+    "Colz Electric": "Colz Electric",
+    "Elite Exteriors Pro": "Elite Exteriors Pro",
+    "Force Auto Styling": "Force Auto Styling",
+    "Lendrix HVAC": "Lendrix HVAC",
+    "MK Commercial": "MK Commercial",
+    "Partners for Home Care": "Partners for Home Care",
+    "Pete The Plumber": "Pete the Plumber",
+    "Pro Solution Inc - GrowME": "ProSolutions Hvac & Plumbing",
+    "The Manor Village": "Manor Village"
+  },
+  "_note": "In scope = every active website pool of these CallRail companies (from the account sheet). Pools are looked up live each run."
 }
