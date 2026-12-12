@@ -12,7 +12,7 @@ TikTok caption, but make the hook a pain the viewer recognises (see CLAUDE.md an
 | 4 | fundamentals of digital marketing (90.6K, +1,000%) | Digital marketing in 60 seconds: audience, offer, channel, measure, with one metaphor | fundamentals-of-digital-marketing |
 | 5 | marketing a cleaning business (237K, +488%) | How a cleaning business gets local customers: Google Business Profile, local ads, before/after content | marketing-a-cleaning-business |
 | 6 | communication marketing (24.3K, +1,000%) | Say one thing clearly: one message, one audience, one call to action | communication-marketing |
-| 7 | entertainment marketing (281K, +75%) | Why "entertain first, sell second" works on Reels and TikTok, and how to do it for a boring business | | entertainment-marketing |
+| 7 | entertainment marketing (281K, +75%) | Why "entertain first, sell second" works on Reels and TikTok, and how to do it for a boring business | entertainment-marketing |
 | 8 | fashion marketing (210K) | How small fashion brands sell with content: try-ons, UGC, drops and Meta catalog ads | |
 
 Rules for every video: six beats (Pain, Poke, Fix, Payoff, Recap, CTA), a simple metaphor, house style and house voice,
