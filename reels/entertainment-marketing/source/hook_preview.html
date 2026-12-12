@@ -77,11 +77,8 @@ function renderBg(t){st($('#b1'),{left:`${120+Math.sin(t*.3)*80}px`,top:`${300+M
  st($('#b3'),{left:`${600+Math.sin(t*.4)*70}px`,top:`${700+Math.cos(t*.35)*80}px`});}
 // HOOK scene
 const hook=mk(`<div class="scene">
- <div class="abs mono hk-tag" style="left:0;right:0;top:230px;text-align:center;font-size:34px;color:var(--lime)">EVERY BUSINESS OWNER</div>
- <div class="abs title hk-t1" style="left:0;right:0;top:292px;text-align:center;font-size:98px">YOUR CUSTOMER</div>
- <div class="abs title hk-t2" style="left:0;right:0;top:392px;text-align:center;font-size:98px;color:var(--lime)">SEEING YOUR AD</div>
- <img class="abs hk-clip" style="left:0;top:640px;width:1080px">
- <div class="abs hk-ad" style="left:190px;top:1540px;width:700px;padding:34px 40px;border-radius:36px;background:#fff;color:#030403;box-shadow:0 30px 90px rgba(0,0,0,.55)">
+ <img class="abs hk-clip" style="left:0;top:100px;width:1080px">
+ <div class="abs hk-ad" style="left:190px;top:1030px;width:700px;padding:34px 40px;border-radius:36px;background:#fff;color:#030403;box-shadow:0 30px 90px rgba(0,0,0,.55)">
   <div class="mono" style="font-size:24px;color:#8A938C">SPONSORED</div>
   <div style="font:900 96px Mont;letter-spacing:-.035em;margin-top:6px">50% OFF</div>
   <div style="margin-top:16px;display:inline-block;padding:16px 34px;border-radius:999px;background:#0E7A3C;color:#fff;font:800 34px Inter">Buy now</div></div>
@@ -99,7 +96,7 @@ window.seek=function(t){
   renderBg(t);
   const inHook=t<HOOK+.25; hook.style.display=inHook?'block':'none'; main.style.display=inHook?'none':'block';
   if(inHook){
-    rise($('.hk-tag',hook),t,0,.3,20); pop($('.hk-t1',hook),t,.05,.35,.7); pop($('.hk-t2',hook),t,.25,.35,.7);
+    
     $('.hk-clip',hook).src=imgs[Math.min(83,Math.floor(t*30))].src;
     const push=1.5, ad=$('.hk-ad',hook), pin=back(P(t,.1,.4));
     const fly=eio(P(t,push,.35)); st(ad,{transform:`translateX(${fly*1300}px) rotate(${fly*25}deg) scale(${lerp(.6,1,pin)})`,opacity:clamp(pin*2)});
