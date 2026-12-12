@@ -1,0 +1,335 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Entertainment marketing: green screen hook, then street-performer metaphor. Pain, Poke, Fix, Payoff, Recap, CTA. -->
+<style>
+@font-face{font-family:Inter;src:url(fonts/Inter.ttf);font-weight:100 900}
+@font-face{font-family:Mont;src:url(fonts/Montserrat.ttf);font-weight:100 900}
+@font-face{font-family:Mono;src:url(fonts/SpaceMono-Bold.ttf)}
+@font-face{font-family:ISerif;src:url(fonts/InstrumentSerif-Italic.ttf);font-style:normal;font-weight:400}
+:root{
+  --ink:#030403; --ink2:#0A0D0B; --line:rgba(255,255,255,.08);
+  --text:#F5F8F6; --muted:#8A938C; --lime:#22E06F; --violet:#0E7A3C; --deep:#06331A;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--ink)}
+body{font-family:Inter,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:-200px}
+.blob{position:absolute;border-radius:50%;filter:blur(140px);opacity:.42}
+.grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:90px 90px;-webkit-mask-image:radial-gradient(ellipse 70% 55% at 50% 45%,#000 30%,transparent 80%);opacity:.55}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 45%,transparent 55%,rgba(0,0,0,.65) 100%);pointer-events:none}
+.scene{position:absolute;inset:0;will-change:transform,filter,opacity}
+.abs{position:absolute}
+.mono{font-family:Mono,monospace;letter-spacing:.04em}
+#prog{position:absolute;top:118px;left:90px;right:90px;display:flex;gap:12px}
+#prog .seg{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
+#prog .seg i{display:block;height:100%;width:0;background:var(--lime);border-radius:8px;box-shadow:0 0 18px var(--lime)}
+.card{position:absolute;left:90px;width:900px;border-radius:44px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.14);box-shadow:0 40px 120px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(30px);overflow:hidden}
+.pill{display:inline-flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;font-weight:700;font-size:30px}
+.title{font-family:Mont;font-weight:900;font-size:128px;line-height:.92;letter-spacing:-.035em}
+.sub{font-size:44px;font-weight:500;color:#C8D0CA;line-height:1.25}
+.sub b{color:var(--lime);font-weight:800}
+.bar{height:22px;border-radius:12px;background:rgba(255,255,255,.14)}
+#cap{position:absolute;left:60px;right:60px;top:1500px;text-align:center;font-family:Mont;font-weight:900;font-size:66px;line-height:1.1;letter-spacing:-.01em;text-transform:uppercase}
+#cap span{display:inline-block;margin:0 10px;text-shadow:0 6px 30px rgba(0,0,0,.7)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}
+#wipe{position:absolute;left:0;right:0;height:2400px;top:-2400px;background:var(--lime)}
+.ghost{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.16)}
+.tile{display:inline-flex;align-items:center;justify-content:center;flex:none;background:#fff;color:#030403;font-family:Mont;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style></head>
+<body><div id="stage">
+  <div class="bg" id="bg">
+    <div class="blob" id="b1" style="width:900px;height:900px;background:var(--violet)"></div>
+    <div class="blob" id="b2" style="width:800px;height:800px;background:var(--deep)"></div>
+    <div class="blob" id="b3" style="width:600px;height:600px;background:var(--lime);opacity:.18"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div id="scenes"></div>
+  <div id="prog"></div>
+  <div id="cap"></div>
+  <div id="wipe"></div>
+  <div id="flash"></div>
+  <div class="vig"></div>
+</div>
+<script>
+const D = window.__DATA__;
+const $ = (s,el=document)=>el.querySelector(s);
+const $$ = (s,el=document)=>[...el.querySelectorAll(s)];
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const eo=t=>1-Math.pow(1-clamp(t),3);
+const eo5=t=>1-Math.pow(1-clamp(t),5);
+const eio=t=>{t=clamp(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+const back=t=>{t=clamp(t);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const P=(t,a,d)=>clamp((t-a)/d);
+function st(el,o){for(const k in o) el.style[k]=o[k];}
+function pop(el,t,a,d=.45,from=.6){const p=P(t,a,d);st(el,{opacity:clamp(p*3),transform:`scale(${lerp(from,1,back(p))})`});}
+function rise(el,t,a,d=.5,dy=60){const p=eo(P(t,a,d));st(el,{opacity:p,transform:`translateY(${(1-p)*dy}px)`,filter:`blur(${(1-p)*10}px)`});}
+function typed(el,txt,t,a,cps=26){const n=Math.floor(clamp((t-a)*cps,0,txt.length));el.textContent=txt.slice(0,n);return n<txt.length;}
+function mk(html){const d=document.createElement('div');d.innerHTML=html.trim();return d.firstChild;}
+const scenesEl=$('#scenes');
+
+/* ---------- content: teaching shots (house delivery). Each visual stays up and changes state on the spoken words. ---------- */
+const S=D.segs, segBy=Object.fromEntries(S.map(s=>[s.key,s]));
+const W=(seg,re,n=0)=>{const ws=segBy[seg].words.filter(x=>re.test(x.w));return ws[n]?ws[n].s:null;};
+const ST=k=>segBy[k].start;
+const END=D.end;
+let _gid=0;
+const LT=(svg,size,r)=>{const id='g'+(++_gid);return `<span class="tile" style="width:${size}px;height:${size}px;border-radius:${r}px;padding:${Math.round(size*.17)}px;background:#fff">${svg.replace(/igg/g,id)}</span>`;};
+const LOGO_G=`__G__`;
+const DOC=`<svg width="100%" height="100%" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="none" stroke="#030403" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 2v5h5M9 12h7M9 16h7" stroke="#030403" stroke-width="2.2"/></svg>`;
+const TICK=(s=34,c='#030403')=>`<svg width="${s}" height="${s}" viewBox="0 0 26 26"><path d="M4 14l6 6L22 6" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CARD='background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.16);border-radius:40px';
+
+/* ---------- hook: green screen reaction (no text), build-up, climax hit on the green wipe ---------- */
+const HOOK=2.8;
+const hook=mk(`<div class="scene">
+ <img class="abs hk-clip" style="left:0;top:100px;width:1080px">
+ <div class="abs hk-ad" style="left:190px;top:1030px;width:700px;padding:34px 40px;border-radius:36px;background:#fff;color:#030403;box-shadow:0 30px 90px rgba(0,0,0,.55)">
+  <div class="mono" style="font-size:24px;color:#8A938C">SPONSORED</div>
+  <div style="font:900 96px Mont;letter-spacing:-.035em;margin-top:6px">50% OFF</div>
+  <div style="margin-top:16px;display:inline-block;padding:16px 34px;border-radius:999px;background:#0E7A3C;color:#fff;font:800 34px Inter">Buy now</div></div>
+</div>`); scenesEl.appendChild(hook);
+const imgs=[...Array(84)].map((_,i)=>{const im=new Image();im.src=`hookfr/h${String(i+1).padStart(3,'0')}.png`;return im;});
+function renderHook(t){
+  const inHook=t<HOOK; hook.style.display=inHook?'block':'none'; if(!inHook)return;
+  $('.hk-clip',hook).src=imgs[Math.min(83,Math.floor(t*30))].src;
+  const push=1.5, ad=$('.hk-ad',hook), pin=back(P(t,.1,.4));
+  const fly=eio(P(t,push,.35)); st(ad,{transform:`translateX(${fly*1300}px) rotate(${fly*25}deg) scale(${lerp(.6,1,pin)})`,opacity:clamp(pin*2)});
+  const sh=P(t,HOOK-.9,.9); st(hook,{transform:`scale(${1+sh*sh*.08}) translateX(${Math.sin(t*90)*sh*sh*10}px)`});
+}
+
+/* ---------- headline: the spoken words, each blurs in when it is said ---------- */
+const g=(txt,at,lime)=>`<span class="h-w" data-at="${at}" style="display:inline-block;${lime?'color:var(--lime)':''}">${txt}</span>`;
+const L=t=>`<b style="color:var(--lime)">${t}</b>`;
+const HL=[
+  {a:HOOK, lead:'for every business owner', size:116, big:g('YOUR',W('p1',/^Your/))+' '+g('ADS',W('p1',/^ads/),1)+'<br>'+g('LOOK LIKE',W('p1',/^look/))+' '+g('ADS?',W('p1',/^ads/,1),1), sub:g('so people '+L('scroll right past.'),W('p1',/^so/))},
+  {a:ST('p2')-.12, lead:'nobody opens an app', size:110, big:g('TO WATCH',W('p2',/^watch/))+'<br>'+g('A SALES PITCH.',W('p2',/^sales/),1)},
+  {a:ST('k1')-.12, lead:'think of a street performer', size:110, big:g('NOBODY STOPS',W('k1',/^Nobody/))+'<br>'+g('FOR A SIGN.',W('k1',/^sign/),1)},
+  {a:ST('k2')-.12, lead:'they stop for the show', size:110, big:g('THEN THE HAT',W('k2',/^Then/))+'<br>'+g('COMES OUT.',W('k2',/^comes/),1), sub:g('and people are '+L('happy to pay.'),W('k2',/^happy/))},
+  {a:ST('f0')-.12, lead:'tiktok tells brands', size:96, big:g("DON'T MAKE ADS.",W('f0',/^Don/))+'<br>'+g('MAKE TIKTOKS.',W('f0',/^TikToks/),1)},
+  {a:ST('f1a')-.12, lead:'step one', size:120, big:g('OPEN WITH',W('f1a',/^Open/))+'<br>'+g('THE SHOW.',W('f1a',/^show/),1), sub:g('not the logo.',W('f1a',/^not/))},
+  {a:ST('f2a')-.12, lead:'step two', size:120, big:g('KEEP THEM',W('f2a',/^Keep/))+'<br>'+g('WATCHING.',W('f2a',/^watching/),1), sub:g('tell a '+L('tiny story.'),W('f2b',/^Tell/))},
+  {a:ST('f3a')-.12, lead:'step three', size:110, big:g('PASS THE HAT',W('f3a',/^Pass/))+'<br>'+g('AT THE END.',W('f3a',/^end/),1), sub:g(L('one line, one offer.'),W('f3b',/^One/))},
+  {a:ST('y1')-.12, lead:'now people', size:116, big:g('STOP. WATCH.',W('y1',/^stop/))+'<br>'+g('BUY.',W('y1',/^buy/),1), sub:g('from the brand that '+L('made them smile.'),W('y1',/^brand/))},
+  {a:ST('r1')-.12, lead:'recap · save this', size:100, big:g('THE SHOW.',W('r1',/^show/))+'<br>'+g('TINY STORY.',W('r1',/^story/))+'<br>'+g('HAT LAST.',W('r1',/^last/),1)},
+  {a:ST('c1')-.12, cta:true},
+];
+const hlEls=HL.map(h=>{const e=mk(`<div class="scene">${h.cta?'':`<div class="abs" style="top:210px;left:30px;right:30px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+  ${h.lead?`<div class="h-l mono" style="font-size:38px;color:#AEB7B0;text-transform:lowercase">${h.lead}</div>`:''}
+  <div class="h-b" style="font:900 ${h.size||118}px/.95 Mont;letter-spacing:-.035em;text-transform:uppercase">${h.big}</div>
+  ${h.sub?`<div class="h-s" style="font:700 44px Inter;color:#C8D0CA">${h.sub}</div>`:''}</div>`}</div>`);scenesEl.appendChild(e);return e;});
+
+const CUR=`<svg width="70" height="70" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#030403" stroke-width="1.5"/></svg>`;
+const BTN=(t,big)=>`<span class="pill" style="justify-content:center;padding:${big?'22px 50px':'12px 22px'};font-size:${big?40:26}px;font-weight:900;background:${big?'#22E06F':'#F5F8F6'};color:#030403;white-space:nowrap">${t}</span>`;
+const XMARK=(s=120)=>`<svg width="${s}" height="${s}" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#E5484D"/><path d="M13 13l14 14M27 13L13 27" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>`;
+/* standing person (original), c = shirt colour */
+const FIG=(c,h=150)=>`<svg width="${h*.42}" height="${h}" viewBox="0 0 42 100"><circle cx="21" cy="13" r="11" fill="#C9D2CB"/><rect x="7" y="27" width="28" height="40" rx="12" fill="${c}"/><path d="M14 66v30M28 66v30" stroke="#2A302C" stroke-width="8" stroke-linecap="round"/></svg>`;
+const HAT=(w=170)=>`<svg width="${w}" height="${w*.55}" viewBox="0 0 100 55"><ellipse cx="50" cy="44" rx="48" ry="10" fill="#B8860B"/><path d="M22 44 C22 10 78 10 78 44 Z" fill="#E0A82E"/><path d="M23 36 H77" stroke="#7A5A10" stroke-width="5"/></svg>`;
+const COIN=s=>`<svg width="${s}" height="${s}" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#F2C94C" stroke="#B8860B" stroke-width="2"/><path d="M10 5v10" stroke="#B8860B" stroke-width="2"/></svg>`;
+const SEND=s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z" fill="#22E06F" stroke="#030403" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+
+/* ---------- V1: the feed (pain) ---------- */
+const POST=(k,body)=>`<div class="fp" style="margin:0 0 16px;padding:18px;border-radius:24px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.12)">${body}</div>`;
+const FUN=(e,t)=>POST(0,`<div style="height:180px;border-radius:16px;background:linear-gradient(150deg,#0E7A3C,#06331A);display:flex;align-items:center;justify-content:center;font-size:96px">${e}</div><div style="margin-top:12px;font:800 26px Inter">${t}</div><div class="mono" style="margin-top:6px;font-size:20px;color:#8A938C">♥ 12.4K</div>`);
+const ADP=POST(1,`<div class="mono" style="font-size:18px;color:#8A938C">SPONSORED</div><div style="margin-top:8px;height:150px;border-radius:16px;background:#F5F8F6;color:#030403;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font:900 64px Mont;letter-spacing:-.03em">50% OFF</div><div style="font:800 26px Inter;color:#0E7A3C">Buy now ›</div></div><div class="mono" style="margin-top:10px;font-size:20px;color:#8A938C">♥ 3</div>`);
+const APPS=['#22E06F','#0E7A3C','#F5F8F6','#06331A','#8A938C','#22E06F','#2A302C','#0E7A3C','#F5F8F6','#06331A','#22E06F','#8A938C'];
+const vFeed=mk(`<div class="scene">
+  <div class="abs ph" style="left:300px;top:660px;width:480px;height:780px;border-radius:64px;background:#0A0D0B;border:6px solid #2A302C;box-shadow:0 40px 120px rgba(0,0,0,.6);overflow:hidden">
+    <div class="feed" style="position:absolute;left:22px;right:22px;top:40px">${FUN('🤣','When the client says "quick change"')}${ADP}${FUN('🐶','He heard the treat bag')}${FUN('🍳','Breakfast hack, 10 seconds')}${ADP}${FUN('😮','Wait for the end…')}</div>
+    <div class="apps" style="position:absolute;inset:60px 40px;display:grid;grid-template-columns:repeat(3,1fr);gap:34px;align-content:start;opacity:0">${APPS.map(c=>`<span class="ap" style="width:100px;height:100px;border-radius:26px;background:${c};border:2px solid rgba(255,255,255,.15)"></span>`).join('')}</div>
+    <div class="pitch" style="position:absolute;left:30px;right:30px;top:250px;padding:28px;border-radius:28px;background:#F5F8F6;color:#030403;opacity:0"><div class="mono" style="font-size:18px;color:#8A938C">SALES PITCH · EXAMPLE</div><div style="margin-top:10px;font:900 44px/1.05 Mont;letter-spacing:-.02em">BUY OUR PRODUCT NOW!!!</div><div style="margin-top:14px">${BTN('Shop now')}</div></div>
+  </div>
+  <div class="abs th" style="left:760px;top:1150px;font-size:110px">👆</div>
+  <div class="abs xm" style="left:680px;top:850px;opacity:0">${XMARK(150)}</div></div>`);
+scenesEl.appendChild(vFeed);
+function rFeed(t,el){const T=t+HOOK; rise($('.ph',el),t,.15,.4,40);
+  const sc=W('p1',/^scroll/); const base=(T-HOOK)*40; const flick=eio(P(T,sc,.7))*820;
+  const inApps=T>=ST('p2')-.12;
+  $('.feed',el).style.transform=`translateY(${-(base+flick)}px)`; $('.feed',el).style.opacity=inApps?1-clamp(P(T,ST('p2')-.12,.25)):1;
+  const th=$('.th',el); th.style.opacity=inApps?0:clamp(P(T,sc-.4,.2)); th.style.transform=`translateY(${-Math.sin(clamp(P(T,sc,.7))*Math.PI)*240}px)`;
+  $('.apps',el).style.opacity=inApps?clamp(P(T,ST('p2')-.12,.3)):0;
+  $$('.ap',el).forEach((a,i)=>pop(a,T,ST('p2')+i*.04,.3,.4));
+  const pt=$('.pitch',el), pa=W('p2',/^sales/); pt.style.opacity=clamp(P(T,pa-.15,.2)); pt.style.transform=`scale(${lerp(.7,1,back(P(T,pa-.15,.35)))})`;
+  const xa=W('p2',/^pitch/); pop($('.xm',el),T,xa,.35,.3); if(T<xa) $('.xm',el).style.opacity=0;
+  if(T>=xa+.2) pt.style.filter=`grayscale(1) brightness(${1-eo(P(T,xa+.2,.4))*.5})`; else pt.style.filter='none';}
+
+/* ---------- V2: the street performer (poke) ---------- */
+const CROWD=[[60,60],[170,20],[640,30],[760,70],[110,150],[700,150],[230,110],[580,110],[20,200],[810,190],[300,40],[520,40]];
+const vPerf=mk(`<div class="scene"><div class="abs pc" style="left:60px;right:60px;top:670px;height:760px;${CARD};overflow:hidden">
+  <div style="position:absolute;left:0;right:0;top:0;height:470px;background:repeating-linear-gradient(0deg,rgba(255,255,255,.04) 0 38px,transparent 38px 42px),repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 86px,transparent 86px 90px)"></div>
+  <div style="position:absolute;left:0;right:0;top:470px;bottom:0;background:linear-gradient(#1A1F1B,#0E120F);border-top:4px solid #3A403C"></div>
+  <div class="mono" style="position:absolute;left:32px;top:26px;font-size:22px;color:#AEB7B0">THE SIDEWALK</div>
+  <div class="cnt mono" style="position:absolute;right:32px;top:22px;padding:10px 20px;border-radius:999px;background:rgba(255,255,255,.1);font-size:26px">STOPPED: 0</div>
+  <div class="walk" style="position:absolute;left:0;right:0;top:360px">${[0,1,2,3].map(i=>`<div class="wk" style="position:absolute;top:${i%2?18:0}px">${FIG(['#5A625C','#3A403C','#6B746D','#4A514C'][i],170)}</div>`).join('')}</div>
+  <div class="crowd" style="position:absolute;left:0;right:0;top:330px">${CROWD.map(([x,y],i)=>`<div class="cw" style="position:absolute;left:${x}px;top:${y+60}px;opacity:0">${FIG(['#0E7A3C','#22E06F','#5A625C','#F5F8F6'][i%4],150)}</div>`).join('')}</div>
+  <div class="perf" style="position:absolute;left:375px;top:250px">${FIG('#22E06F',220)}</div>
+  ${[0,1,2].map(i=>`<i class="ball" style="position:absolute;width:36px;height:36px;border-radius:50%;background:${['#22E06F','#F2C94C','#F5F8F6'][i]};opacity:0"></i>`).join('')}
+  <div class="sign" style="position:absolute;left:300px;top:330px;width:290px;padding:20px 10px;background:#C9A26B;color:#3A2A10;border-radius:8px;text-align:center;font:900 40px/1 Mont;transform:rotate(-4deg);opacity:0;box-shadow:0 12px 30px rgba(0,0,0,.4)">GIVE ME<br>MONEY</div>
+  <div class="hat" style="position:absolute;left:360px;top:600px;opacity:0">${HAT(170)}</div>
+  ${[0,1,2,3,4,5].map(i=>`<i class="coin" style="position:absolute;left:${420+(i%3)*22}px;top:0;opacity:0">${COIN(40)}</i>`).join('')}
+</div></div>`);
+scenesEl.appendChild(vPerf);
+function rPerf(t,el){const T=t+ST('k1')-.12; rise($('.pc',el),t,0,.4,40);
+  const show=ST('k2')-.15; const inShow=T>=show;
+  const sg=$('.sign',el), sa=W('k1',/^sign/); sg.style.opacity=inShow?1-clamp(P(T,show,.25)):clamp(P(T,sa-.2,.2)); sg.style.transform=`rotate(-4deg) scale(${lerp(.6,1,back(P(T,sa-.2,.35)))})`;
+  $$('.wk',el).forEach((w,i)=>{const sp=230, x=-120+((T-ST('k1')+i*1.05)*sp)%1180; w.style.left=x+'px'; w.style.opacity=inShow?1-clamp(P(T,show,.3)):clamp(P(T,ST('k1')+.3,.4)); w.style.transform=`translateY(${Math.abs(Math.sin(T*9+i))*-8}px)`;});
+  const sh=W('k2',/^show/); let n=0;
+  $$('.cw',el).forEach((c,i)=>{const a=sh+i*.1; c.style.opacity=clamp(P(T,a,.25)); c.style.transform=`translateY(${(1-eo(P(T,a,.35)))*40}px)`; if(T>=a)n++;});
+  $('.cnt',el).textContent='STOPPED: '+n; $('.cnt',el).style.color=n>0?'#22E06F':'#F5F8F6';
+  $$('.ball',el).forEach((b,i)=>{const on=T>=sh-.2; const ph=T*3.2+i*2.094; const x=455+Math.cos(ph)*80, y=250-Math.abs(Math.sin(ph))*150;
+    b.style.left=x+'px'; b.style.top=y+'px'; b.style.opacity=on?clamp(P(T,sh-.2,.2)):0;});
+  const ht=$('.hat',el), ha=W('k2',/^hat/); ht.style.opacity=clamp(P(T,ha-.1,.2)); ht.style.transform=`scale(${lerp(.4,1,back(P(T,ha-.1,.4)))})`;
+  const ca=W('k2',/^happy/)-.3; $$('.coin',el).forEach((c,i)=>{const a=ca+i*.16; const p=eio(P(T,a,.4)); c.style.opacity=T>=a&&p<1?1:0; c.style.top=lerp(80,610,p)+'px';});
+  $('.hat',el).style.filter=T>=ca+.4?`drop-shadow(0 0 ${20+Math.sin(T*8)*6}px rgba(242,201,76,.6))`:'none';}
+
+/* ---------- V3: TikTok's advice (fix intro) ---------- */
+const vAdv=mk(`<div class="scene">
+  <div class="abs qc" style="left:90px;right:90px;top:660px;padding:30px;${CARD}">
+    <div style="display:flex;align-items:center;gap:18px"><span class="tile" style="width:64px;height:64px;border-radius:18px;font-size:38px">♪</span><div><div style="font:800 30px Inter">TikTok for Business</div><div class="mono" style="font-size:20px;color:#8E9890">OFFICIAL CREATIVE ADVICE</div></div></div>
+    <div style="margin-top:24px;display:grid;grid-template-columns:1fr 1fr;gap:22px">
+      <div class="ca" style="position:relative;padding:22px;border-radius:24px;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.14)"><div class="mono" style="font-size:20px;color:#AEB7B0">AN AD</div>
+        <div style="margin-top:12px;height:170px;border-radius:16px;background:#F5F8F6;color:#030403;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font:900 32px Mont">LOGO</div><div style="font:900 44px Mont">50% OFF</div></div>
+        <i class="cl1" style="position:absolute;left:14px;right:14px;top:50%;height:8px;background:#E5484D;border-radius:4px;transform:rotate(-14deg) scaleX(0)"></i></div>
+      <div class="cb" style="padding:22px;border-radius:24px;background:rgba(34,224,111,.08);border:2px solid rgba(255,255,255,.14)"><div class="mono" style="font-size:20px;color:#AEB7B0">A TIKTOK</div>
+        <div style="margin-top:12px;height:170px;border-radius:16px;background:linear-gradient(150deg,#0E7A3C,#06331A);display:flex;align-items:center;justify-content:center;font-size:84px">😂</div>
+        <div class="hearts mono" style="margin-top:10px;font-size:22px;color:#22E06F">♥ ♥ ♥</div></div></div></div>
+  <div class="abs" style="left:90px;right:90px;top:1200px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">${['Open with the show','Tell a tiny story','Pass the hat last'].map((x,i)=>`<div class="sp" style="text-align:center;padding:20px 10px;border-radius:24px;${CARD};font:900 30px/1.1 Mont"><span class="mono" style="display:block;font-size:20px;color:var(--lime)">STEP ${i+1}</span>${x}</div>`).join('')}</div></div>`);
+scenesEl.appendChild(vAdv);
+function rAdv(t,el){const T=t+ST('f0')-.12; rise($('.qc',el),t,0,.4,40);
+  const dn=W('f0',/^Don/); $('.cl1',el).style.transform=`rotate(-14deg) scaleX(${eo(P(T,dn+.3,.35))})`; $('.ca',el).style.opacity=T>=dn+.5?.55:1;
+  const tk=W('f0',/^TikToks/); const cb=$('.cb',el); cb.style.borderColor=T>=tk?'rgba(34,224,111,.8)':'rgba(255,255,255,.14)'; cb.style.transform=`scale(${1+Math.sin(clamp((T-tk)/.35)*Math.PI)*.06})`;
+  $('.hearts',el).style.opacity=T>=tk?1:.25;
+  const th=W('f0',/^three/); $$('.sp',el).forEach((s,i)=>pop(s,T,th-.2+i*.15,.35,.6));}
+
+/* ---------- V4: steps card ---------- */
+const FRAME=(lab,inner,cls)=>`<div class="${cls}" style="position:relative;width:300px"><div class="mono" style="font-size:20px;color:#AEB7B0;text-align:center">${lab}</div><div style="margin-top:10px;height:400px;border-radius:30px;border:4px solid #3A403C;background:#0A0D0B;overflow:hidden;position:relative">${inner}</div></div>`;
+const vStep=mk(`<div class="scene"><div class="abs sc3" style="left:60px;right:60px;top:660px;height:760px;padding:32px;${CARD}">
+  <div class="mono st-h" style="font-size:24px;color:var(--lime)"></div>
+  <div class="s1" style="position:absolute;left:32px;right:32px;top:90px">
+    <div style="display:flex;justify-content:center;gap:60px">
+      ${FRAME('LOGO FIRST',`<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px"><span class="tile" style="width:150px;height:150px;border-radius:30px;font-size:34px">LOGO</span><span style="font:800 26px Inter;color:#8A938C">Welcome to…</span></div><div class="mono" style="position:absolute;left:16px;bottom:14px;font-size:18px;color:#8A938C">0:01</div>`,'lf')}
+      ${FRAME('SHOW FIRST',`<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(150deg,#0E7A3C,#06331A)"><span class="em" style="font-size:150px">😮</span><span style="font:900 34px Mont">wait… what?</span></div><div class="mono" style="position:absolute;left:16px;bottom:14px;font-size:18px;color:#F5F8F6">0:01</div>`,'sf')}
+    </div>
+    <i class="lx" style="position:absolute;left:150px;top:210px;opacity:0">${XMARK(110)}</i>
+    <div style="margin-top:26px;display:flex;flex-wrap:wrap;justify-content:center;gap:12px">${['Surprising moment','Funny problem','Recognized in 1 second'].map(c=>`<span class="ch pill" style="padding:14px 24px;font-size:28px;font-weight:800;background:rgba(34,224,111,.14);border:2px solid rgba(34,224,111,.6);opacity:0">${c}</span>`).join('')}</div></div>
+  <div class="s2" style="position:absolute;left:32px;right:32px;top:100px">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px">${[['😩','THE PROBLEM'],['😤','THE STRUGGLE'],['😄','THE FIX']].map(([e,l])=>`<div class="pn" style="height:330px;border-radius:26px;border:2px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px"><span style="font-size:110px">${e}</span><span class="mono" style="font-size:22px;color:#AEB7B0">${l}</span></div>`).join('')}</div>
+    <div class="mono" style="margin-top:40px;font-size:22px;color:#AEB7B0">STILL WATCHING</div>
+    <div style="margin-top:12px;height:34px;border-radius:17px;background:rgba(255,255,255,.08);overflow:hidden"><i class="rb2" style="display:block;height:100%;width:0;background:var(--lime);box-shadow:0 0 18px var(--lime)"></i></div></div>
+  <div class="s3" style="position:absolute;left:32px;right:32px;top:100px">
+    <div class="mono" style="font-size:22px;color:#AEB7B0">YOUR VIDEO · START → END</div>
+    <div style="position:relative;margin-top:18px;height:120px">
+      <div style="position:absolute;left:0;right:0;top:40px;height:40px;border-radius:20px;background:rgba(255,255,255,.08)"></div>
+      <div class="tl1" style="position:absolute;left:0;width:0;top:40px;height:40px;border-radius:20px 0 0 20px;background:#0E7A3C"></div>
+      <div class="tl2" style="position:absolute;left:36%;width:0;top:40px;height:40px;background:#22E06F"></div>
+      <span class="mono tq" style="position:absolute;left:8%;top:94px;font-size:20px;color:#AEB7B0;opacity:0">SHOW</span><span class="mono tq" style="position:absolute;left:44%;top:94px;font-size:20px;color:#AEB7B0;opacity:0">STORY</span>
+      <div class="th2" style="position:absolute;right:-6px;top:-14px;opacity:0">${HAT(130)}</div></div>
+    <div class="oc" style="margin-top:56px;padding:30px;border-radius:28px;background:rgba(255,255,255,.06);border:2px solid rgba(34,224,111,.55);opacity:0">
+      <div class="mono" style="font-size:20px;color:#AEB7B0">THE LAST LINE · EXAMPLE</div>
+      <div style="margin-top:12px;font:900 50px/1.1 Mont;letter-spacing:-.02em">Your first order: 20% off.</div>
+      <div class="ob" style="margin-top:22px">${BTN('Book now',true)}</div></div></div>
+</div></div>`);
+scenesEl.appendChild(vStep);
+for(let i=0;i<3;i++) $('#prog').appendChild(mk('<div class="seg"><i></i></div>'));
+function rStep(t,el){const T=t+ST('f1a')-.12;
+  const step=T<ST('f2a')-.12?0:T<ST('f3a')-.12?1:2;
+  $('.st-h',el).textContent=['STEP 1 · OPEN WITH THE SHOW','STEP 2 · KEEP THEM WATCHING','STEP 3 · PASS THE HAT AT THE END'][step];
+  ['.s1','.s2','.s3'].forEach((c,i)=>$(c,el).style.display=step===i?'block':'none');
+  if(step===0){const nt=W('f1a',/^logo/); pop($('.lx',el),T,nt,.35,.3); if(T<nt) $('.lx',el).style.opacity=0;
+    $('.lf',el).style.opacity=T>=nt?.45:1; const sw=W('f1a',/^show/); const sf=$('.sf',el); sf.style.transform=`scale(${T>=sw?1.04+Math.sin(clamp((T-sw)/.35)*Math.PI)*.05:1})`;
+    $('.em',el).style.transform=`scale(${1+Math.sin(T*5)*.06})`;
+    const cs=[W('f1b',/^surprising/),W('f1b',/^funny/),W('f1b',/^recognize/)]; $$('.ch',el).forEach((c,i)=>pop(c,T,cs[i]-.1,.35,.5));}
+  if(step===1){const cs=[W('f2b',/^problem/),W('f2b',/^struggle/),W('f2b',/^fix/)];
+    $$('.pn',el).forEach((p,i)=>{rise(p,T,ST('f2a')+i*.1,.35,30); const on=T>=cs[i]-.05; p.style.borderColor=on?'rgba(34,224,111,.8)':'rgba(255,255,255,.16)'; p.style.background=on?'rgba(34,224,111,.12)':'rgba(255,255,255,.05)'; p.style.transform=`scale(${on?1+Math.sin(clamp((T-cs[i])/.3)*Math.PI)*.06:1})`;});
+    $('.rb2',el).style.width=(eo(P(T,W('f2a',/^Keep/),ST('f3a')-.3-W('f2a',/^Keep/)))*96)+'%';}
+  if(step===2){const p0=W('f3a',/^Pass/); $('.tl1',el).style.width=(eo(P(T,ST('f3a'),.6))*36)+'%'; $('.tl2',el).style.width=(eo(P(T,ST('f3a')+.4,.6))*46)+'%';
+    $$('.tq',el).forEach((q,i)=>q.style.opacity=clamp(P(T,ST('f3a')+.3+i*.4,.2)));
+    const he=W('f3a',/^end/); const h=$('.th2',el); h.style.opacity=clamp(P(T,he-.15,.2)); h.style.transform=`scale(${lerp(.4,1,back(P(T,he-.15,.4)))})`;
+    const o=W('f3b',/^One/); rise($('.oc',el),T,o-.1,.4,30);
+    const hr=W('f3b',/^hear/); $('.ob',el).style.transform=`scale(${1+Math.sin(clamp((T-hr)/.35)*Math.PI)*.1})`; $('.ob',el).style.filter=T>=hr?'drop-shadow(0 0 24px rgba(34,224,111,.8))':'none';}
+}
+
+/* ---------- V5: payoff ---------- */
+const PAYR=[['STOP',/^stop/],['WATCH TO THE END',/^watch/],['BUY',/^buy/]];
+const vPay=mk(`<div class="scene"><div class="abs pa" style="left:90px;right:90px;top:690px;padding:34px;${CARD}">
+  ${PAYR.map(([l])=>`<div class="pr" style="margin-bottom:30px"><div style="display:flex;justify-content:space-between;align-items:center"><span style="font:900 40px Mont">${l}</span><span class="pu" style="font:900 44px Mont;color:var(--lime);opacity:0">↑</span></div>
+    <div style="margin-top:12px;height:30px;border-radius:15px;background:rgba(255,255,255,.08);overflow:hidden"><i class="pb" style="display:block;height:100%;width:8%;background:#5A625C"></i></div></div>`).join('')}
+  <div style="display:flex;align-items:center;justify-content:center;gap:30px;margin-top:10px"><span class="sm" style="font-size:120px">😄</span><span class="ph2" style="position:relative">${HAT(200)}<span style="position:absolute;left:46px;top:-6px;display:flex;gap:2px">${COIN(36)}${COIN(36)}${COIN(36)}</span></span></div></div></div>`);
+scenesEl.appendChild(vPay);
+function rPay(t,el){const T=t+ST('y1')-.12; rise($('.pa',el),t,.15,.4,30);
+  $$('.pr',el).forEach((r,i)=>{const a=W('y1',PAYR[i][1]); const p=eo(P(T,a-.05,.9)); const b=$('.pb',r); b.style.width=(8+p*88)+'%'; b.style.background=p>0?'#22E06F':'#5A625C'; b.style.boxShadow=p>0?'0 0 18px #22E06F':'none'; $('.pu',r).style.opacity=clamp(P(T,a,.2));});
+  const sm=W('y1',/^smile/); pop($('.sm',el),T,sm-.3,.4,.4); if(T<sm-.3) $('.sm',el).style.opacity=0; pop($('.ph2',el),T,W('y1',/^buy/),.4,.5); if(T<W('y1',/^buy/)) $('.ph2',el).style.opacity=0;}
+
+/* ---------- V6: recap ---------- */
+const RC=[['Open with the show',/^show/],['Tell a tiny story',/^story/],['Pass the hat last',/^last/]];
+const vRec=mk(`<div class="scene"><div class="abs" style="left:70px;right:70px;top:760px;display:flex;flex-direction:column;gap:22px">${RC.map(([x])=>`<div class="rr" style="display:flex;align-items:center;gap:22px;padding:28px;border-radius:26px;border:2px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06)"><span class="rb" style="flex:none;width:60px;height:60px;border-radius:16px;border:4px solid #8A938C;display:flex;align-items:center;justify-content:center"></span><span style="font:800 42px Inter">${x}</span></div>`).join('')}</div></div>`);
+scenesEl.appendChild(vRec);
+function rRec(t,el){const T=t+ST('r1')-.12; $$('.rr',el).forEach((r,i)=>{rise(r,t,.1+i*.1,.35,30); const on=T>=W('r1',RC[i][1])-.05; const b=$('.rb',r);
+  b.style.borderColor=on?'#22E06F':'#8A938C'; b.style.background=on?'#22E06F':'transparent'; b.innerHTML=on?TICK(36):''; r.style.borderColor=on?'rgba(34,224,111,.6)':'rgba(255,255,255,.16)';});}
+
+/* ---------- V7: CTA ---------- */
+const ANG=['Open with the show','Tiny story','Pass the hat','Make TikToks'];
+const vCta=mk(`<div class="scene">
+  <div class="abs c-t" style="top:290px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:16px"><span>${SEND(48)}</span><span class="mono" style="font-size:32px;color:var(--lime)">SEND THIS TO A BUSINESS OWNER</span></div>
+  <div class="abs c-w" style="top:360px;left:0;right:0;text-align:center;font-family:ISerif;font-size:56px;color:#D8E0DA">whose ads feel like ads</div>
+  <div class="abs" style="left:90px;right:90px;top:480px;display:grid;grid-template-columns:1fr 1fr;gap:18px">${ANG.map((a,i)=>`<div class="c-g ghost" style="border-radius:28px;padding:18px 20px;display:flex;align-items:center;gap:16px"><span class="tile" style="width:56px;height:56px;border-radius:16px;font:700 22px Mono">${String(i+1).padStart(2,'0')}</span><span style="font:800 30px Inter">${a}</span></div>`).join('')}</div>
+  <div class="abs c-f" style="top:900px;left:0;right:0;text-align:center;font:900 100px Mont;letter-spacing:-.03em">Follow for more</div>
+  <div class="abs c-s" style="top:1030px;left:0;right:0;text-align:center;font-family:ISerif;font-size:76px;color:#D8E0DA">entertain first, sell second</div>
+  <div class="abs c-b pill" style="top:1180px;left:0;right:0;margin:0 auto;width:fit-content;padding:24px 70px;font-size:44px;font-weight:900;background:var(--lime);color:#030403">Follow</div>
+  <div class="abs c-m" style="left:640px;top:1300px;opacity:0">${CUR}</div></div>`);
+scenesEl.appendChild(vCta);
+function rCta(t,el){rise($('.c-t',el),t,0,.3,20); rise($('.c-w',el),t,.15,.3,20); $$('.c-g',el).forEach((g2,i)=>pop(g2,t,.25+i*.08,.35,.6));
+  rise($('.c-f',el),t,.6,.4,30); rise($('.c-s',el),t,.8,.4,30); pop($('.c-b',el),t,1.0,.4,.6);
+  const tap=2.4; const m=$('.c-m',el); m.style.opacity=clamp(P(t,1.4,.2)); m.style.transform=`translate(${(1-eo(P(t,1.4,.8)))*200}px,${(1-eo(P(t,1.4,.8)))*160}px) scale(${t>tap&&t<tap+.15?.85:1})`;
+  const b=$('.c-b',el); if(t>=tap){b.innerHTML='Following ✓'; b.style.background='rgba(255,255,255,.12)'; b.style.color='#fff'; b.style.border='2px solid rgba(255,255,255,.3)';} else {b.innerHTML='Follow'; b.style.background='var(--lime)'; b.style.color='#030403'; b.style.border='none';}}
+
+const VL=[
+  {el:vFeed,a:HOOK,b:ST('k1')-.12,r:rFeed},
+  {el:vPerf,a:ST('k1')-.12,b:ST('f0')-.12,r:rPerf},
+  {el:vAdv,a:ST('f0')-.12,b:ST('f1a')-.12,r:rAdv},
+  {el:vStep,a:ST('f1a')-.12,b:ST('y1')-.12,r:rStep},
+  {el:vPay,a:ST('y1')-.12,b:ST('r1')-.12,r:rPay},
+  {el:vRec,a:ST('r1')-.12,b:ST('c1')-.12,r:rRec},
+  {el:vCta,a:ST('c1')-.12,b:END+1,r:rCta},
+];
+const PAYA=ST('y1')-.12;
+const PS=[ST('f1a')-.12,ST('f2a')-.12,ST('f3a')-.12,ST('y1')-.12];
+const NOCAP=['r1','c1'];
+/* captions */
+const capWords=[];
+S.forEach(s=>s.words.forEach((w,k)=>{const nx=s.words[k+1];capWords.push({w:w.w.replace(/[.,]$/,''),s:w.s,e:nx?nx.s:s.start+s.dur,seg:s.key,brk:/[.,!?]$/.test(w.w)});}));
+const chunks=[];let cur=[];
+capWords.forEach((w,i)=>{cur.push(w);const nx=capWords[i+1];if(cur.length>=3||w.brk||!nx||nx.seg!==w.seg){chunks.push(cur);cur=[];}});
+function renderBg(t){
+  st($('#b1'),{left:`${300+Math.sin(t*.35)*180}px`,top:`${200+Math.cos(t*.28)*160}px`});
+  st($('#b2'),{left:`${500+Math.cos(t*.3)*200}px`,top:`${1300+Math.sin(t*.4)*180}px`});
+  st($('#b3'),{left:`${100+Math.sin(t*.5+1)*120}px`,top:`${900+Math.cos(t*.45)*200}px`});
+  st($('#grid'),{transform:`translateY(${(t*30)%90}px)`});
+}
+const cuts=VL.map(v=>v.a).filter(x=>x>0);
+window.seek=function(t){
+  renderBg(t);
+  HL.forEach((h,i)=>{const b=i+1<HL.length?HL[i+1].a:END+1; const el=hlEls[i]; const vis=t>=h.a&&t<b; el.style.display=vis?'block':'none'; if(!vis)return;
+    if($('.h-l',el)) rise($('.h-l',el),t-h.a,0,.25,16);
+    $$('.h-w',el).forEach(x=>{const at=+x.dataset.at; const p=eo5(P(t,Math.max(h.a,at-.06),.25)); st(x,{opacity:p,transform:`scale(${lerp(1.2,1,p)})`,filter:`blur(${(1-p)*10}px)`});});
+    if($('.h-n',el)) $('.h-n',el).textContent='+'+Math.round(340*eo(P(t,W('p1',/^three/)-.05,1.2)))+'%';
+  });
+  VL.forEach(v=>{const vis=t>=v.a&&t<v.b; v.el.style.display=vis?'block':'none'; if(!vis)return; const lt=t-v.a;
+    if(v.a>0){const p=eo5(P(lt,0,.3)); st(v.el,{transform:`scale(${lerp(1.05,1,p)})`,opacity:p});} v.r(lt,v.el);});
+  [...$('#prog').children].forEach((s,i)=>{s.firstChild.style.width=`${clamp((t-PS[i])/(PS[i+1]-PS[i]))*100}%`;});
+  st($('#prog'),{opacity:t<PS[0]-.2?0:t<PS[0]+.2?eo(P(t,PS[0]-.2,.4)):(t>PS[3]?1-eo(P(t,PS[3],.3)):1)});
+  const cap=$('#cap'); const ch=chunks.find(c=>t>=c[0].s-.05&&t<c[c.length-1].e+.08);
+  if(!ch||NOCAP.includes(ch[0].seg)){cap.innerHTML='';} else {
+    const pin=eo5(P(t,ch[0].s-.05,.18));
+    cap.innerHTML=ch.map(w=>{const on=t>=w.s&&t<w.e+.05; return `<span style="color:${on?'#22E06F':'#fff'};transform:scale(${on?1.08:1})">${w.w}</span>`}).join(' ');
+    st(cap,{transform:`translateY(${(1-pin)*30}px) scale(${lerp(.9,1,pin)})`,opacity:pin});
+  }
+  let fl=0, wy=-2400; cuts.forEach(c=>{const d=Math.abs(t-c); if(d<.08) fl=Math.max(fl,(1-d/.08)*.3);});
+  const pw=PAYA; if(Math.abs(t-pw)<.21){wy=lerp(1920,-2400,eio((t-pw+.21)/.42));} if(Math.abs(t-HOOK)<.25){wy=lerp(1920,-2400,eio((t-HOOK+.25)/.5)); const dh=Math.abs(t-HOOK); if(dh<.1) fl=Math.max(fl,(1-dh/.1)*.5);}
+  renderHook(t);
+  $('#flash').style.opacity=fl; $('#wipe').style.top=`${wy}px`;
+  return true;
+};
+window.__ready=Promise.all([document.fonts.ready,...imgs.map(i=>i.decode())]).then(()=>true);
+</script></body></html>
