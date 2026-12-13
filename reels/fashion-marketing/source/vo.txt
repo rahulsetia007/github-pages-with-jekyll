@@ -1,0 +1,14 @@
+p1|Selling clothes online, and your photos get likes, but no sales?|0.3
+p2|A shirt on a hanger is just a shirt. Nobody can picture it on themselves.|0.6
+k1|So they guess. And fit is the number one reason clothes bought online get sent back.|0.3
+k2|Every return eats your profit, and the shopper moves on to a brand that shows the fit.|0.6
+f0|Take it off the hanger. Three steps.|0.5
+f1a|Step one. Show it on real bodies.|0.25
+f1b|Quick try-on videos. Different body types, moving, in normal light.|0.6
+f2a|Step two. Let your customers be the models.|0.25
+f2b|Ask every buyer for a mirror video, and repost it with their name.|0.6
+f3a|Step three. Bring back the people who looked.|0.25
+f3b|Run a Meta catalog ad. It shows each person the exact piece they viewed.|0.6
+y1|Now shoppers can see it on someone like them, trust it, and come back to check out.|0.6
+r1|Real bodies. Real customers. Catalog ads to bring them back.|0.6
+c1|Send this to a friend who runs a clothing brand.|0.3
