@@ -1,0 +1,317 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+
+<style>
+@font-face{font-family:Inter;src:url(fonts/Inter.ttf);font-weight:100 900}
+@font-face{font-family:Mont;src:url(fonts/Montserrat.ttf);font-weight:100 900}
+@font-face{font-family:Mono;src:url(fonts/SpaceMono-Bold.ttf)}
+@font-face{font-family:ISerif;src:url(fonts/InstrumentSerif-Italic.ttf);font-style:normal;font-weight:400}
+:root{
+  --ink:#030403; --ink2:#0A0D0B; --line:rgba(255,255,255,.08);
+  --text:#F5F8F6; --muted:#8A938C; --lime:#22E06F; --violet:#0E7A3C; --deep:#06331A;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--ink)}
+body{font-family:Inter,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:-200px}
+.blob{position:absolute;border-radius:50%;filter:blur(140px);opacity:.42}
+.grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:90px 90px;-webkit-mask-image:radial-gradient(ellipse 70% 55% at 50% 45%,#000 30%,transparent 80%);opacity:.55}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 45%,transparent 55%,rgba(0,0,0,.65) 100%);pointer-events:none}
+.scene{position:absolute;inset:0;will-change:transform,filter,opacity}
+.abs{position:absolute}
+.mono{font-family:Mono,monospace;letter-spacing:.04em}
+#prog{position:absolute;top:118px;left:90px;right:90px;display:flex;gap:12px}
+#prog .seg{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
+#prog .seg i{display:block;height:100%;width:0;background:var(--lime);border-radius:8px;box-shadow:0 0 18px var(--lime)}
+.card{position:absolute;left:90px;width:900px;border-radius:44px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.14);box-shadow:0 40px 120px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(30px);overflow:hidden}
+.pill{display:inline-flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;font-weight:700;font-size:30px}
+.title{font-family:Mont;font-weight:900;font-size:128px;line-height:.92;letter-spacing:-.035em}
+.sub{font-size:44px;font-weight:500;color:#C8D0CA;line-height:1.25}
+.sub b{color:var(--lime);font-weight:800}
+.bar{height:22px;border-radius:12px;background:rgba(255,255,255,.14)}
+#cap{position:absolute;left:60px;right:60px;top:1500px;text-align:center;font-family:Mont;font-weight:900;font-size:66px;line-height:1.1;letter-spacing:-.01em;text-transform:uppercase}
+#cap span{display:inline-block;margin:0 10px;text-shadow:0 6px 30px rgba(0,0,0,.7)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}
+#wipe{position:absolute;left:0;right:0;height:2400px;top:-2400px;background:var(--lime)}
+.ghost{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.16)}
+.tile{display:inline-flex;align-items:center;justify-content:center;flex:none;background:#fff;color:#030403;font-family:Mont;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style></head>
+<body><div id="stage">
+  <div class="bg" id="bg">
+    <div class="blob" id="b1" style="width:900px;height:900px;background:var(--violet)"></div>
+    <div class="blob" id="b2" style="width:800px;height:800px;background:var(--deep)"></div>
+    <div class="blob" id="b3" style="width:600px;height:600px;background:var(--lime);opacity:.18"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div id="scenes"></div>
+  <div id="prog"></div>
+  <div id="cap"></div>
+  <div id="wipe"></div>
+  <div id="flash"></div>
+  <div class="vig"></div>
+</div>
+<script>
+const D = window.__DATA__;
+const $ = (s,el=document)=>el.querySelector(s);
+const $$ = (s,el=document)=>[...el.querySelectorAll(s)];
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const eo=t=>1-Math.pow(1-clamp(t),3);
+const eo5=t=>1-Math.pow(1-clamp(t),5);
+const eio=t=>{t=clamp(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+const back=t=>{t=clamp(t);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const P=(t,a,d)=>clamp((t-a)/d);
+function st(el,o){for(const k in o) el.style[k]=o[k];}
+function pop(el,t,a,d=.45,from=.6){const p=P(t,a,d);st(el,{opacity:clamp(p*3),transform:`scale(${lerp(from,1,back(p))})`});}
+function rise(el,t,a,d=.5,dy=60){const p=eo(P(t,a,d));st(el,{opacity:p,transform:`translateY(${(1-p)*dy}px)`,filter:`blur(${(1-p)*10}px)`});}
+function typed(el,txt,t,a,cps=26){const n=Math.floor(clamp((t-a)*cps,0,txt.length));el.textContent=txt.slice(0,n);return n<txt.length;}
+function mk(html){const d=document.createElement('div');d.innerHTML=html.trim();return d.firstChild;}
+const scenesEl=$('#scenes');
+
+/* ---------- content: teaching shots (house delivery). Each visual stays up and changes state on the spoken words. ---------- */
+const S=D.segs, segBy=Object.fromEntries(S.map(s=>[s.key,s]));
+const W=(seg,re,n=0)=>{const ws=segBy[seg].words.filter(x=>re.test(x.w));return ws[n]?ws[n].s:null;};
+const ST=k=>segBy[k].start;
+const END=D.end;
+let _gid=0;
+const LT=(svg,size,r)=>{const id='g'+(++_gid);return `<span class="tile" style="width:${size}px;height:${size}px;border-radius:${r}px;padding:${Math.round(size*.17)}px;background:#fff">${svg.replace(/igg/g,id)}</span>`;};
+const LOGO_G=`__G__`;
+const DOC=`<svg width="100%" height="100%" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="none" stroke="#030403" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 2v5h5M9 12h7M9 16h7" stroke="#030403" stroke-width="2.2"/></svg>`;
+const TICK=(s=34,c='#030403')=>`<svg width="${s}" height="${s}" viewBox="0 0 26 26"><path d="M4 14l6 6L22 6" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CARD='background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.16);border-radius:40px';
+
+
+/* ---------- original illustrations ---------- */
+const SHIRT=(w,c='#22E06F')=>`<svg width="${w}" height="${w*.9}" viewBox="0 0 100 90"><path d="M32 4 L12 14 L2 34 L18 42 L22 34 L22 88 L78 88 L78 34 L82 42 L98 34 L88 14 L68 4 C64 14 36 14 32 4 Z" fill="${c}" stroke="#030403" stroke-width="2.5" stroke-linejoin="round"/><path d="M38 6 C42 13 58 13 62 6" fill="none" stroke="#030403" stroke-width="2.5"/></svg>`;
+const HANGER=(w,shirt=true)=>`<svg width="${w}" height="${w*1.12}" viewBox="0 0 100 112"><path d="M50 4 C44 4 44 12 50 14 L50 20" fill="none" stroke="#AEB7B0" stroke-width="3" stroke-linecap="round"/><path d="M50 20 L8 34 L92 34 Z" fill="none" stroke="#AEB7B0" stroke-width="3" stroke-linejoin="round"/>${shirt?`<g transform="translate(5,26) scale(.9)"><path d="M32 4 L12 14 L2 34 L18 42 L22 34 L22 88 L78 88 L78 34 L82 42 L98 34 L88 14 L68 4 C64 14 36 14 32 4 Z" fill="#22E06F" stroke="#030403" stroke-width="2.5" stroke-linejoin="round"/></g>`:''}</svg>`;
+/* person wearing the shirt; b = body width factor */
+const WEAR=(h,b=1,c='#22E06F',face='')=>{const w=26*b;return `<svg width="${h*.5}" height="${h}" viewBox="0 0 50 100"><circle cx="25" cy="13" r="10" fill="#C9D2CB"/>${face}<path d="M${25-w/2} 30 Q25 25 ${25+w/2} 30 L${25+w/2+3} 44 L${25+w/2} 46 L${25+w/2} 66 L${25-w/2} 66 L${25-w/2} 46 L${25-w/2-3} 44 Z" fill="${c}" stroke="#030403" stroke-width="1.5"/><path d="M${25-w/4} 66v30M${25+w/4} 66v30" stroke="#2A302C" stroke-width="${7*Math.min(1.3,b)}" stroke-linecap="round"/></svg>`;};
+const SMILE='<path d="M20 15 Q25 20 30 15" stroke="#030403" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="21" cy="11" r="1.3" fill="#030403"/><circle cx="29" cy="11" r="1.3" fill="#030403"/>';
+const GHOST=h=>`<svg width="${h*.5}" height="${h}" viewBox="0 0 50 100"><circle cx="25" cy="13" r="10" fill="none" stroke="#8A938C" stroke-width="2" stroke-dasharray="4 3"/><path d="M12 30 Q25 25 38 30 L38 66 L12 66 Z M18 66v30M32 66v30" fill="none" stroke="#8A938C" stroke-width="2" stroke-dasharray="4 3"/></svg>`;
+const JACKET=w=>`<svg width="${w}" height="${w}" viewBox="0 0 100 100"><path d="M30 6 L10 18 L4 62 L18 64 L20 40 L22 96 L78 96 L80 40 L82 64 L96 62 L90 18 L70 6 L50 30 Z" fill="#2F5D8A" stroke="#030403" stroke-width="2.5" stroke-linejoin="round"/><path d="M50 30 L50 96" stroke="#1E3F60" stroke-width="3"/><circle cx="56" cy="50" r="2.5" fill="#D8E0DA"/><circle cx="56" cy="66" r="2.5" fill="#D8E0DA"/><circle cx="56" cy="82" r="2.5" fill="#D8E0DA"/></svg>`;
+const BOX=s=>`<svg width="${s}" height="${s*.8}" viewBox="0 0 50 40"><rect x="2" y="8" width="46" height="30" rx="3" fill="#B98B56" stroke="#5A3E1C" stroke-width="2"/><path d="M2 8 L12 2 L38 2 L48 8" fill="#CFA36E" stroke="#5A3E1C" stroke-width="2"/><path d="M20 20h12" stroke="#5A3E1C" stroke-width="2"/><text x="25" y="33" font-family="Mono" font-size="7" fill="#3A2A10" text-anchor="middle">RETURN</text></svg>`;
+const HEART=(s,c='#E5484D')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M12 21 C5 15 2 11.5 2 8 A5 5 0 0 1 12 5.5 A5 5 0 0 1 22 8 C22 11.5 19 15 12 21Z" fill="${c}"/></svg>`;
+const CUR=`<svg width="70" height="70" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#030403" stroke-width="1.5"/></svg>`;
+const SEND=s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z" fill="#22E06F" stroke="#030403" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+const BTN=(t,big)=>`<span class="pill" style="justify-content:center;padding:${big?'22px 50px':'12px 22px'};font-size:${big?40:26}px;font-weight:900;background:${big?'#22E06F':'#F5F8F6'};color:#030403;white-space:nowrap">${t}</span>`;
+const fmt=n=>n.toLocaleString('en-US');
+
+/* ---------- headline: the spoken words, each blurs in when it is said ---------- */
+const g=(txt,at,lime)=>`<span class="h-w" data-at="${at}" style="display:inline-block;${lime?'color:var(--lime)':''}">${txt}</span>`;
+const L=t=>`<b style="color:var(--lime)">${t}</b>`;
+const HL=[
+  {a:0, lead:'for clothing brands', size:108, big:g('LIKES,',W('p1',/^likes/))+'<br>'+g('BUT NO SALES?',W('p1',/^but/),1), sub:g('selling clothes online?',W('p1',/^Selling/))},
+  {a:ST('p2')-.12, lead:'a shirt on a hanger', size:116, big:g('IS JUST',W('p2',/^is/))+'<br>'+g('A SHIRT.',W('p2',/^shirt/,1),1), sub:g('nobody can '+L('picture it on themselves.'),W('p2',/^Nobody/))},
+  {a:ST('k1')-.12, lead:'so they guess', size:116, big:g('FIT IS THE',W('k1',/^fit/))+'<br>'+g('#1 REASON',W('k1',/^number/),1), sub:g('clothes bought online get '+L('sent back.'),W('k1',/^clothes/))},
+  {a:ST('k2')-.12, lead:'every return', size:116, big:g('EATS YOUR',W('k2',/^eats/))+'<br>'+g('PROFIT.',W('k2',/^profit/),1), sub:g('and they buy where they '+L('see the fit.'),W('k2',/^shopper/))},
+  {a:ST('f0')-.12, lead:'the fix', size:116, big:g('TAKE IT OFF',W('f0',/^Take/))+'<br>'+g('THE HANGER.',W('f0',/^hanger/),1)},
+  {a:ST('f1a')-.12, lead:'step one', size:116, big:g('SHOW IT ON',W('f1a',/^Show/))+'<br>'+g('REAL BODIES.',W('f1a',/^real/),1), sub:g('quick '+L('try-on')+' videos',W('f1b',/^Quick/))},
+  {a:ST('f2a')-.12, lead:'step two', size:96, big:g('LET CUSTOMERS',W('f2a',/^Let/))+'<br>'+g('BE THE MODELS.',W('f2a',/^be/),1), sub:g('ask for a '+L('mirror video'),W('f2b',/^Ask/))},
+  {a:ST('f3a')-.12, lead:'step three', size:116, big:g('BRING BACK',W('f3a',/^Bring/))+'<br>'+g('WHO LOOKED.',W('f3a',/^looked/),1), sub:g('with a '+L('Meta catalog ad'),W('f3b',/^Run/))},
+  {a:ST('y1')-.12, lead:'now shoppers', size:104, big:g('SEE IT.',W('y1',/^see/))+'<br>'+g('TRUST IT.',W('y1',/^trust/))+'<br>'+g('CHECK OUT.',W('y1',/^check/),1)},
+  {a:ST('r1')-.12, lead:'recap · save this', size:88, big:g('REAL BODIES.',W('r1',/^bodies/))+'<br>'+g('REAL CUSTOMERS.',W('r1',/^customers/))+'<br>'+g('CATALOG ADS.',W('r1',/^Catalog/),1)},
+  {a:ST('c1')-.12, cta:true},
+];
+const hlEls=HL.map(h=>{const e=mk(`<div class="scene">${h.cta?'':`<div class="abs" style="top:210px;left:30px;right:30px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+  ${h.lead?`<div class="h-l mono" style="font-size:38px;color:#AEB7B0;text-transform:lowercase">${h.lead}</div>`:''}
+  <div class="h-b" style="font:900 ${h.size||118}px/.95 Mont;letter-spacing:-.035em;text-transform:uppercase">${h.big}</div>
+  ${h.sub?`<div class="h-s" style="font:700 44px Inter;color:#C8D0CA">${h.sub}</div>`:''}</div>`}</div>`);scenesEl.appendChild(e);return e;});
+
+/* ---------- V1: likes but no sales (pain) ---------- */
+const vPost=mk(`<div class="scene">
+  <div class="abs po" style="left:190px;top:680px;width:700px;padding:26px;${CARD}">
+    <div style="display:flex;align-items:center;gap:16px"><span style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#22E06F,#0E7A3C)"></span><div><div style="font:800 28px Inter">your.clothing.brand</div><div class="mono" style="font-size:18px;color:#8A938C">EXAMPLE POST</div></div></div>
+    <div style="margin-top:18px;height:380px;border-radius:24px;background:linear-gradient(160deg,#F5F8F6,#C9D2CB);display:flex;align-items:center;justify-content:center">${HANGER(260)}</div>
+    <div style="margin-top:20px;display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;align-items:center;gap:12px"><span class="ht">${HEART(52)}</span><span class="lk" style="font:900 48px Mont">0</span></div>
+      <div class="sl pill" style="padding:14px 26px;font:900 32px Mont;background:rgba(229,72,77,.16);border:2px solid #E5484D;color:#FF8A8D">SALES 0</div></div></div>
+  <div class="abs p2" style="left:0;right:0;top:700px;display:flex;justify-content:center;align-items:flex-end;gap:120px;opacity:0">
+    <div class="hg">${HANGER(330)}</div>
+    <div class="gh" style="position:relative">${GHOST(420)}<span class="q" style="position:absolute;left:62px;top:-40px;font:900 140px Mont;color:var(--lime);opacity:0">?</span></div></div>
+  ${[0,1,2,3,4,5].map(i=>`<i class="fh" style="position:absolute;opacity:0">${HEART(44)}</i>`).join('')}
+</div>`);
+scenesEl.appendChild(vPost);
+function rPost(t,el){const T=t; rise($('.po',el),t,.1,.4,40);
+  const lk=W('p1',/^likes/); const n=Math.round(2481*eo(P(T,lk-.4,1.6))); $('.lk',el).textContent=fmt(n);
+  $('.ht',el).style.transform=`scale(${1+Math.max(0,Math.sin((T-lk)*14))*.18*(T>lk-.4&&T<lk+1.6?1:0)})`;
+  $$('.fh',el).forEach((h,i)=>{const a=lk-.3+i*.22; const p=P(T,a,.9); h.style.opacity=p>0&&p<1?1-p:0; h.style.left=(250+i*28)+'px'; h.style.top=(1240-p*260)+'px';});
+  const ns=W('p1',/^no/); const sl=$('.sl',el); sl.style.transform=`translateX(${T>ns&&T<ns+.5?Math.sin((T-ns)*60)*10:0}px)`;
+  const p2=ST('p2')-.12, in2=T>=p2; $('.po',el).style.display=in2?'none':'block';
+  const q=$('.p2',el); q.style.opacity=in2?clamp(P(T,p2,.3)):0;
+  rise($('.hg',el),T,p2,.4,40); const gh=W('p2',/^Nobody/); rise($('.gh',el),T,gh-.1,.4,40); if(T<gh-.1) $('.gh',el).style.opacity=0;
+  const pc=W('p2',/^picture/); pop($('.q',el),T,pc,.4,.3); if(T<pc) $('.q',el).style.opacity=0;
+  $('.hg',el).style.transform=`rotate(${Math.sin(T*2)*3}deg)`;}
+
+/* ---------- V2: guessing, returns, lost profit (poke) ---------- */
+const vRet=mk(`<div class="scene"><div class="abs rc" style="left:60px;right:60px;top:660px;height:780px;padding:32px;${CARD};overflow:hidden">
+  <div class="r1">
+    <div class="mono" style="font-size:24px;color:#AEB7B0">WHICH SIZE? THE SHOPPER GUESSES</div>
+    <div style="margin-top:22px;display:flex;justify-content:center;gap:26px">${['S','M','L'].map(s=>`<span class="sz" style="position:relative;width:150px;height:150px;border-radius:30px;border:3px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font:900 70px Mont;opacity:0">${s}<span style="position:absolute;right:-12px;top:-22px;font:900 54px Mont;color:var(--lime)">?</span></span>`).join('')}</div>
+    <div style="position:relative;margin-top:30px;height:300px">${[0,1,2,3,4,5,6].map(i=>`<i class="bx" style="position:absolute;left:${[250,410,570,330,490,410,170][i]}px;top:${[200,200,200,105,105,10,200][i]}px;opacity:0">${BOX(150)}</i>`).join('')}</div>
+    <div class="src mono" style="position:absolute;left:32px;right:32px;bottom:26px;font-size:20px;color:#8A938C;opacity:0">Top reason for online clothing returns: size &amp; fit · Coresight Research</div></div>
+  <div class="r2" style="display:none">
+    <div class="mono" style="font-size:24px;color:#AEB7B0">YOUR PROFIT · EXAMPLE</div>
+    <div style="margin-top:14px;height:44px;border-radius:22px;background:rgba(255,255,255,.08);overflow:hidden"><i class="pf" style="display:block;height:100%;width:90%;background:#22E06F"></i></div>
+    <div style="position:relative;margin-top:44px;height:470px">
+      <div class="yb" style="position:absolute;left:30px;top:0;width:360px;padding:22px;border-radius:28px;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.16);text-align:center"><div class="mono" style="font-size:20px;color:#AEB7B0">YOUR BRAND</div><div style="margin-top:14px">${HANGER(210)}</div></div>
+      <div class="ab" style="position:absolute;left:530px;top:0;width:360px;padding:22px;border-radius:28px;background:rgba(34,224,111,.08);border:2px solid rgba(34,224,111,.6);text-align:center;opacity:0"><div class="mono" style="font-size:20px;color:#AEB7B0">ANOTHER BRAND</div><div style="margin-top:14px;display:flex;justify-content:center">${WEAR(240,1.1)}</div><div class="mono" style="font-size:20px;color:var(--lime)">SHOWS THE FIT ✓</div></div>
+      <div class="th" style="position:absolute;left:300px;top:250px;font-size:100px;opacity:0">👆</div></div></div>
+</div></div>`);
+scenesEl.appendChild(vRet);
+function rRet(t,el){const T=t+ST('k1')-.12; rise($('.rc',el),t,0,.4,40);
+  const in2=T>=ST('k2')-.12; $('.r1',el).style.display=in2?'none':'block'; $('.r2',el).style.display=in2?'block':'none';
+  const gs=W('k1',/^guess/); $$('.sz',el).forEach((s,i)=>{pop(s,T,gs-.2+i*.12,.35,.5); s.style.transform+=` rotate(${Math.sin(T*6+i)*4}deg)`;});
+  const nb=W('k1',/^number/); rise($('.src',el),T,nb,.4,10); if(T<nb) $('.src',el).style.opacity=0;
+  const sb=W('k1',/^clothes/); $$('.bx',el).forEach((b,i)=>{const a=sb+i*.2; const p=P(T,a,.3); b.style.opacity=p>0?1:0; b.style.transform=`translateY(${(1-eo(p))*-300}px)`;});
+  const ea=W('k2',/^eats/); const pf=$('.pf',el); const d=eo(P(T,ea-.1,1.2)); pf.style.width=(90-d*72)+'%'; pf.style.background=d>.05?'#E5484D':'#22E06F';
+  const mv=W('k2',/^moves/); const sw=eio(P(T,mv,.5));
+  $('.yb',el).style.transform=`translateX(${-sw*120}px)`; $('.yb',el).style.opacity=1-sw*.6;
+  const ab=$('.ab',el); ab.style.opacity=clamp(P(T,mv,.3)); ab.style.transform=`translateX(${(1-sw)*200}px)`;
+  const ft=W('k2',/^fit/); ab.style.boxShadow=T>=ft?'0 0 50px rgba(34,224,111,.45)':'none';
+  const th=$('.th',el); th.style.opacity=T>mv-.4&&T<mv+.7?1:0; th.style.transform=`translateX(${-sw*220}px)`;}
+
+/* ---------- V3: off the hanger (fix intro) ---------- */
+const vOff=mk(`<div class="scene">
+  <div class="abs oc" style="left:90px;right:90px;top:640px;height:560px;${CARD}">
+    <div style="position:absolute;left:100px;top:90px">${HANGER(260,false)}</div>
+    <div class="fs" style="position:absolute;left:120px;top:170px">${SHIRT(230)}</div>
+    <div class="wf" style="position:absolute;left:560px;top:70px;opacity:0">${WEAR(420,1,'#22E06F',SMILE)}</div></div>
+  <div class="abs" style="left:90px;right:90px;top:1240px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">${['Real bodies','Real customers','Catalog ads'].map((x,i)=>`<div class="sp" style="text-align:center;padding:20px 10px;border-radius:24px;${CARD};font:900 30px/1.1 Mont"><span class="mono" style="display:block;font-size:20px;color:var(--lime)">STEP ${i+1}</span>${x}</div>`).join('')}</div></div>`);
+scenesEl.appendChild(vOff);
+function rOff(t,el){const T=t+ST('f0')-.12; rise($('.oc',el),t,0,.4,40);
+  const of=W('f0',/^off/); const p=eio(P(T,of,.8)); const fs=$('.fs',el);
+  fs.style.transform=`translate(${p*470}px,${-p*20}px) scale(${1-p*.35})`; fs.style.opacity=1-clamp(P(T,of+.6,.2));
+  const wf=$('.wf',el); wf.style.opacity=clamp(P(T,of+.55,.25)); wf.style.transform=`translateY(${Math.abs(Math.sin(T*6))*-10}px)`;
+  const th=W('f0',/^Three/); $$('.sp',el).forEach((s,i)=>pop(s,T,th-.1+i*.15,.35,.6));}
+
+/* ---------- V4: the three steps ---------- */
+const PH=(inner,cls)=>`<div class="${cls}" style="position:relative;width:240px;height:420px;border-radius:34px;border:4px solid #3A403C;background:#0A0D0B;overflow:hidden">${inner}</div>`;
+const vStep=mk(`<div class="scene"><div class="abs sc3" style="left:60px;right:60px;top:660px;height:780px;padding:32px;${CARD}">
+  <div class="mono st-h" style="font-size:24px;color:var(--lime)"></div>
+  <div class="s1" style="position:absolute;left:32px;right:32px;top:90px">
+    <div style="display:flex;justify-content:center;gap:30px">${[.85,1.15,1.5].map((b,i)=>PH(`<div class="tf" style="position:absolute;left:0;right:0;bottom:30px;display:flex;justify-content:center">${WEAR(330,b,'#22E06F',SMILE)}</div><div class="mono" style="position:absolute;left:14px;top:12px;font-size:16px;color:#F5F8F6">● TRY-ON</div>`,'tp'))}</div>
+    <div style="margin-top:28px;display:flex;flex-wrap:wrap;justify-content:center;gap:12px">${['Try-on','Different bodies','Moving','Normal light'].map(c=>`<span class="ch pill" style="padding:14px 24px;font-size:28px;font-weight:800;background:rgba(34,224,111,.14);border:2px solid rgba(34,224,111,.6);opacity:0">${c}</span>`).join('')}</div></div>
+  <div class="s2" style="position:absolute;left:32px;right:32px;top:90px">
+    <div style="display:flex;justify-content:center;align-items:center;gap:40px">
+      <div class="mr" style="position:relative;width:330px;height:500px;border-radius:165px 165px 24px 24px;border:10px solid #C9A26B;background:linear-gradient(160deg,#1E2A22,#0E120F);overflow:hidden">
+        <div style="position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center">${WEAR(400,1.05,'#22E06F',SMILE)}</div>
+        <div style="position:absolute;left:182px;top:150px;width:46px;height:80px;border-radius:10px;background:#2A302C;border:3px solid #F5F8F6"></div>
+        <div class="mono rec" style="position:absolute;left:18px;top:18px;padding:6px 12px;border-radius:10px;background:rgba(229,72,77,.85);font-size:18px">● REC</div></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:22px">
+        <div class="rp" style="width:150px;height:150px;border-radius:50%;background:rgba(34,224,111,.14);border:3px solid var(--lime);display:flex;align-items:center;justify-content:center"><svg width="80" height="80" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3" fill="none" stroke="#22E06F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="mono" style="font-size:22px;color:#AEB7B0">REPOST</div>
+        <div class="nt pill" style="padding:16px 28px;font:900 34px Mont;background:#F5F8F6;color:#030403;opacity:0">📸 @sam</div></div></div></div>
+  <div class="s3" style="position:absolute;left:32px;right:32px;top:90px">
+    <div class="pp" style="position:relative;padding:24px;border-radius:28px;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.16);display:flex;gap:26px;align-items:center">
+      <div style="width:200px;height:200px;border-radius:22px;background:#F5F8F6;display:flex;align-items:center;justify-content:center">${JACKET(160)}</div>
+      <div><div class="mono" style="font-size:20px;color:#8A938C">PRODUCT PAGE · EXAMPLE</div><div style="margin-top:8px;font:900 46px Mont">Denim jacket</div><div style="margin-top:6px;font:800 34px Inter;color:#C8D0CA">$89</div><div class="vw mono" style="margin-top:12px;font-size:22px;color:var(--lime);opacity:0">👁 VIEWED, THEN LEFT</div></div>
+      <div class="lv" style="position:absolute;right:24px;top:30px;font:900 70px Mont;color:#8A938C;opacity:0">→</div></div>
+    <div class="ca" style="margin-top:26px;padding:24px;border-radius:28px;background:rgba(34,224,111,.08);border:2px solid rgba(34,224,111,.6);opacity:0">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div class="mono" style="font-size:20px;color:#AEB7B0">SPONSORED · META CATALOG AD · EXAMPLE</div></div>
+      <div style="margin-top:14px;display:flex;gap:22px;align-items:center">
+        <div class="cj" style="width:200px;height:200px;border-radius:22px;background:#F5F8F6;display:flex;align-items:center;justify-content:center">${JACKET(160)}</div>
+        <div><div style="font:800 34px Inter">Still thinking about it?</div><div style="margin-top:6px;font:900 40px Mont">Denim jacket · $89</div><div style="margin-top:14px">${BTN('Shop now')}</div></div></div></div></div>
+</div></div>`);
+scenesEl.appendChild(vStep);
+for(let i=0;i<3;i++) $('#prog').appendChild(mk('<div class="seg"><i></i></div>'));
+function rStep(t,el){const T=t+ST('f1a')-.12;
+  const step=T<ST('f2a')-.12?0:T<ST('f3a')-.12?1:2;
+  $('.st-h',el).textContent=['STEP 1 · SHOW IT ON REAL BODIES','STEP 2 · CUSTOMERS ARE THE MODELS','STEP 3 · BRING BACK WHO LOOKED'][step];
+  ['.s1','.s2','.s3'].forEach((c,i)=>$(c,el).style.display=step===i?'block':'none');
+  if(step===0){const rb=W('f1a',/^real/); $$('.tp',el).forEach((p,i)=>pop(p,T,rb-.3+i*.15,.4,.6));
+    const mv=W('f1b',/^moving/); $$('.tf',el).forEach((f,i)=>f.style.transform=T>=mv-.1?`rotate(${Math.sin(T*5+i)*5}deg) translateX(${Math.sin(T*3+i)*10}px)`:'none');
+    const cs=[W('f1b',/^try/),W('f1b',/^Different/),mv,W('f1b',/^normal/)]; $$('.ch',el).forEach((c,i)=>pop(c,T,cs[i]-.1,.35,.5));}
+  if(step===1){rise($('.mr',el),T,ST('f2a'),.4,30); const mi=W('f2b',/^mirror/); $('.rec',el).style.opacity=T>=mi?(Math.floor(T*3)%2?1:.4):0;
+    const rp=W('f2b',/^repost/); $('.rp',el).style.transform=`rotate(${eio(P(T,rp,.6))*360}deg) scale(${1+Math.sin(clamp((T-rp)/.6)*Math.PI)*.12})`;
+    const nm=W('f2b',/^name/); pop($('.nt',el),T,nm-.15,.4,.5); if(T<nm-.15) $('.nt',el).style.opacity=0;}
+  if(step===2){rise($('.pp',el),T,ST('f3a'),.4,30); const lk=W('f3a',/^looked/); rise($('.vw',el),T,lk-.1,.3,10); if(T<lk-.1)$('.vw',el).style.opacity=0;
+    const lv=$('.lv',el); lv.style.opacity=clamp(P(T,lk,.2)); lv.style.transform=`translateX(${eo(P(T,lk,.6))*30}px)`;
+    const ru=W('f3b',/^Run/); $('.pp',el).style.opacity=T>=ru?.5:1; rise($('.ca',el),T,ru-.1,.45,40); if(T<ru-.1) $('.ca',el).style.opacity=0;
+    const ex=W('f3b',/^exact/); $('.cj',el).style.boxShadow=T>=ex?'0 0 0 6px #22E06F, 0 0 40px rgba(34,224,111,.6)':'none'; $('.cj',el).style.transform=`scale(${1+Math.sin(clamp((T-ex)/.4)*Math.PI)*.08})`;}
+}
+
+/* ---------- V5: payoff ---------- */
+const vPay=mk(`<div class="scene"><div class="abs pa" style="left:90px;right:90px;top:700px;padding:34px;${CARD}">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end"><div><div class="mono" style="font-size:22px;color:#AEB7B0">SALES · EXAMPLE STORE</div><div class="sn" style="font:900 110px Mont;color:var(--lime);letter-spacing:-.03em">0</div></div>
+    <div class="wp">${WEAR(330,1.1,'#22E06F',SMILE)}</div></div>
+  <div style="margin-top:6px;height:160px;display:flex;align-items:flex-end;gap:14px">${[18,26,22,40,52,64,80,100].map(h=>`<i class="br2" data-h="${h}" style="flex:1;height:4%;border-radius:10px 10px 0 0;background:#22E06F;box-shadow:0 0 14px rgba(34,224,111,.5)"></i>`).join('')}</div>
+  <div class="co pill" style="margin-top:26px;width:100%;justify-content:center;padding:22px;font:900 40px Mont;background:rgba(255,255,255,.08);color:#8A938C">Checkout</div></div></div>`);
+scenesEl.appendChild(vPay);
+function rPay(t,el){const T=t+ST('y1')-.12; rise($('.pa',el),t,.15,.4,30);
+  const se=W('y1',/^see/); const p=eo(P(T,se,3)); $('.sn',el).textContent=Math.round(p*148);
+  $$('.br2',el).forEach((b,i)=>b.style.height=(4+eo(P(T,se+i*.25,.6))*(+b.dataset.h-4))+'%');
+  const tr=W('y1',/^trust/); pop($('.wp',el),T,tr-.2,.4,.6);
+  const ck=W('y1',/^check/); const co=$('.co',el); if(T>=ck){co.innerHTML='Checkout ✓'; co.style.background='#22E06F'; co.style.color='#030403'; co.style.transform=`scale(${1+Math.sin(clamp((T-ck)/.35)*Math.PI)*.06})`;} else {co.innerHTML='Checkout'; co.style.background='rgba(255,255,255,.08)'; co.style.color='#8A938C'; co.style.transform='none';}}
+
+/* ---------- V6: recap ---------- */
+const RC=[['Real bodies: try-on videos',/^bodies/],['Real customers: mirror videos',/^customers/],['Catalog ads to bring them back',/^Catalog/]];
+const vRec=mk(`<div class="scene"><div class="abs" style="left:70px;right:70px;top:760px;display:flex;flex-direction:column;gap:22px">${RC.map(([x])=>`<div class="rr" style="display:flex;align-items:center;gap:22px;padding:28px;border-radius:26px;border:2px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06)"><span class="rb" style="flex:none;width:60px;height:60px;border-radius:16px;border:4px solid #8A938C;display:flex;align-items:center;justify-content:center"></span><span style="font:800 40px Inter">${x}</span></div>`).join('')}</div></div>`);
+scenesEl.appendChild(vRec);
+function rRec(t,el){const T=t+ST('r1')-.12; $$('.rr',el).forEach((r,i)=>{rise(r,t,.1+i*.1,.35,30); const on=T>=W('r1',RC[i][1])-.05; const b=$('.rb',r);
+  b.style.borderColor=on?'#22E06F':'#8A938C'; b.style.background=on?'#22E06F':'transparent'; b.innerHTML=on?TICK(36):''; r.style.borderColor=on?'rgba(34,224,111,.6)':'rgba(255,255,255,.16)';});}
+
+/* ---------- V7: CTA ---------- */
+const ANG=['Try-on videos','Mirror videos','Catalog ads','Off the hanger'];
+const vCta=mk(`<div class="scene">
+  <div class="abs c-t" style="top:290px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:16px"><span>${SEND(48)}</span><span class="mono" style="font-size:32px;color:var(--lime)">SEND THIS TO A FRIEND</span></div>
+  <div class="abs c-w" style="top:360px;left:0;right:0;text-align:center;font-family:ISerif;font-size:56px;color:#D8E0DA">who runs a clothing brand</div>
+  <div class="abs" style="left:90px;right:90px;top:480px;display:grid;grid-template-columns:1fr 1fr;gap:18px">${ANG.map((a,i)=>`<div class="c-g ghost" style="border-radius:28px;padding:18px 20px;display:flex;align-items:center;gap:16px"><span class="tile" style="width:56px;height:56px;border-radius:16px;font:700 22px Mono">${String(i+1).padStart(2,'0')}</span><span style="font:800 30px Inter">${a}</span></div>`).join('')}</div>
+  <div class="abs c-f" style="top:900px;left:0;right:0;text-align:center;font:900 100px Mont;letter-spacing:-.03em">Follow for more</div>
+  <div class="abs c-s" style="top:1030px;left:0;right:0;text-align:center;font-family:ISerif;font-size:76px;color:#D8E0DA">simple marketing, no fluff</div>
+  <div class="abs c-b pill" style="top:1180px;left:0;right:0;margin:0 auto;width:fit-content;padding:24px 70px;font-size:44px;font-weight:900;background:var(--lime);color:#030403">Follow</div>
+  <div class="abs c-m" style="left:640px;top:1300px;opacity:0">${CUR}</div></div>`);
+scenesEl.appendChild(vCta);
+function rCta(t,el){rise($('.c-t',el),t,0,.3,20); rise($('.c-w',el),t,.15,.3,20); $$('.c-g',el).forEach((g2,i)=>pop(g2,t,.25+i*.08,.35,.6));
+  rise($('.c-f',el),t,.6,.4,30); rise($('.c-s',el),t,.8,.4,30); pop($('.c-b',el),t,1.0,.4,.6);
+  const tap=2.4; const m=$('.c-m',el); m.style.opacity=clamp(P(t,1.4,.2)); m.style.transform=`translate(${(1-eo(P(t,1.4,.8)))*200}px,${(1-eo(P(t,1.4,.8)))*160}px) scale(${t>tap&&t<tap+.15?.85:1})`;
+  const b=$('.c-b',el); if(t>=tap){b.innerHTML='Following ✓'; b.style.background='rgba(255,255,255,.12)'; b.style.color='#fff'; b.style.border='2px solid rgba(255,255,255,.3)';} else {b.innerHTML='Follow'; b.style.background='var(--lime)'; b.style.color='#030403'; b.style.border='none';}}
+
+const VL=[
+  {el:vPost,a:0,b:ST('k1')-.12,r:rPost},
+  {el:vRet,a:ST('k1')-.12,b:ST('f0')-.12,r:rRet},
+  {el:vOff,a:ST('f0')-.12,b:ST('f1a')-.12,r:rOff},
+  {el:vStep,a:ST('f1a')-.12,b:ST('y1')-.12,r:rStep},
+  {el:vPay,a:ST('y1')-.12,b:ST('r1')-.12,r:rPay},
+  {el:vRec,a:ST('r1')-.12,b:ST('c1')-.12,r:rRec},
+  {el:vCta,a:ST('c1')-.12,b:END+1,r:rCta},
+];
+const PAYA=ST('y1')-.12;
+const PS=[ST('f1a')-.12,ST('f2a')-.12,ST('f3a')-.12,ST('y1')-.12];
+const NOCAP=['r1','c1'];
+/* captions */
+const capWords=[];
+S.forEach(s=>s.words.forEach((w,k)=>{const nx=s.words[k+1];capWords.push({w:w.w.replace(/[.,]$/,''),s:w.s,e:nx?nx.s:s.start+s.dur,seg:s.key,brk:/[.,!?]$/.test(w.w)});}));
+const chunks=[];let cur=[];
+capWords.forEach((w,i)=>{cur.push(w);const nx=capWords[i+1];if(cur.length>=3||w.brk||!nx||nx.seg!==w.seg){chunks.push(cur);cur=[];}});
+function renderBg(t){
+  st($('#b1'),{left:`${300+Math.sin(t*.35)*180}px`,top:`${200+Math.cos(t*.28)*160}px`});
+  st($('#b2'),{left:`${500+Math.cos(t*.3)*200}px`,top:`${1300+Math.sin(t*.4)*180}px`});
+  st($('#b3'),{left:`${100+Math.sin(t*.5+1)*120}px`,top:`${900+Math.cos(t*.45)*200}px`});
+  st($('#grid'),{transform:`translateY(${(t*30)%90}px)`});
+}
+const cuts=VL.map(v=>v.a).filter(x=>x>0);
+window.seek=function(t){
+  renderBg(t);
+  HL.forEach((h,i)=>{const b=i+1<HL.length?HL[i+1].a:END+1; const el=hlEls[i]; const vis=t>=h.a&&t<b; el.style.display=vis?'block':'none'; if(!vis)return;
+    if($('.h-l',el)) rise($('.h-l',el),t-h.a,0,.25,16);
+    $$('.h-w',el).forEach(x=>{const at=+x.dataset.at; const p=eo5(P(t,Math.max(h.a,at-.06),.25)); st(x,{opacity:p,transform:`scale(${lerp(1.2,1,p)})`,filter:`blur(${(1-p)*10}px)`});});
+    if($('.h-n',el)) $('.h-n',el).textContent='+'+Math.round(340*eo(P(t,W('p1',/^three/)-.05,1.2)))+'%';
+  });
+  VL.forEach(v=>{const vis=t>=v.a&&t<v.b; v.el.style.display=vis?'block':'none'; if(!vis)return; const lt=t-v.a;
+    if(v.a>0){const p=eo5(P(lt,0,.3)); st(v.el,{transform:`scale(${lerp(1.05,1,p)})`,opacity:p});} v.r(lt,v.el);});
+  [...$('#prog').children].forEach((s,i)=>{s.firstChild.style.width=`${clamp((t-PS[i])/(PS[i+1]-PS[i]))*100}%`;});
+  st($('#prog'),{opacity:t<PS[0]-.2?0:t<PS[0]+.2?eo(P(t,PS[0]-.2,.4)):(t>PS[3]?1-eo(P(t,PS[3],.3)):1)});
+  const cap=$('#cap'); const ch=chunks.find(c=>t>=c[0].s-.05&&t<c[c.length-1].e+.08);
+  if(!ch||NOCAP.includes(ch[0].seg)){cap.innerHTML='';} else {
+    const pin=eo5(P(t,ch[0].s-.05,.18));
+    cap.innerHTML=ch.map(w=>{const on=t>=w.s&&t<w.e+.05; return `<span style="color:${on?'#22E06F':'#fff'};transform:scale(${on?1.08:1})">${w.w}</span>`}).join(' ');
+    st(cap,{transform:`translateY(${(1-pin)*30}px) scale(${lerp(.9,1,pin)})`,opacity:pin});
+  }
+  let fl=0, wy=-2400; cuts.forEach(c=>{const d=Math.abs(t-c); if(d<.08) fl=Math.max(fl,(1-d/.08)*.3);});
+  const pw=PAYA; if(Math.abs(t-pw)<.21){wy=lerp(1920,-2400,eio((t-pw+.21)/.42));}
+  $('#flash').style.opacity=fl; $('#wipe').style.top=`${wy}px`;
+  return true;
+};
+window.__ready=document.fonts.ready.then(()=>true);
+</script></body></html>
