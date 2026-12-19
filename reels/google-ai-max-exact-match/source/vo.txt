@@ -1,0 +1,14 @@
+p1|Google quietly moved your best keywords down the line. And it's right here in their help docs.|0.3
+p2|If your search campaign used the broad match setting, this is about you.|0.6
+k1|With that setting, Google ranked your keywords as broad and exact. So a word for word search went to them first, ahead of Performance Max.|0.3
+k2|In September, those campaigns moved to AI Max. Now your keywords count as broad only, and Performance Max can compete for your best searches.|0.6
+f0|Think of a reserved table. The reservation's gone, so the highest Ad Rank gets the seat. Here's how to book it back.|0.5
+f1a|Step one. Find the campaigns that switched.|0.25
+f1b|Look for search campaigns that had the broad match setting, and now run AI Max.|0.6
+f2a|Step two. Find your money searches.|0.25
+f2b|In the search terms report, sort by conversions. Write down the searches that bring you sales.|0.6
+f3a|Step three. Add exact match copies.|0.25
+f3b|Add those searches as exact match keywords in the AI Max campaign. Add copies, don't convert, or you lose their history.|0.6
+y1|Now your best searches go to your best ads first. And AI Max still finds you new ones.|0.6
+r1|Find the switched campaigns. Find your money searches. Add exact copies.|0.6
+c1|Send this to whoever runs your Google Ads.|0.3
