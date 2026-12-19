@@ -1,0 +1,395 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+
+<style>
+@font-face{font-family:Inter;src:url(fonts/Inter.ttf);font-weight:100 900}
+@font-face{font-family:Mont;src:url(fonts/Montserrat.ttf);font-weight:100 900}
+@font-face{font-family:Mono;src:url(fonts/SpaceMono-Bold.ttf)}
+@font-face{font-family:ISerif;src:url(fonts/InstrumentSerif-Italic.ttf);font-style:normal;font-weight:400}
+:root{
+  --ink:#030403; --ink2:#0A0D0B; --line:rgba(255,255,255,.08);
+  --text:#F5F8F6; --muted:#8A938C; --lime:#22E06F; --violet:#0E7A3C; --deep:#06331A;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--ink)}
+body{font-family:Inter,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:-200px}
+.blob{position:absolute;border-radius:50%;filter:blur(140px);opacity:.42}
+.grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:90px 90px;-webkit-mask-image:radial-gradient(ellipse 70% 55% at 50% 45%,#000 30%,transparent 80%);opacity:.55}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 45%,transparent 55%,rgba(0,0,0,.65) 100%);pointer-events:none}
+.scene{position:absolute;inset:0;will-change:transform,filter,opacity}
+.abs{position:absolute}
+.mono{font-family:Mono,monospace;letter-spacing:.04em}
+#prog{position:absolute;top:118px;left:90px;right:90px;display:flex;gap:12px}
+#prog .seg{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
+#prog .seg i{display:block;height:100%;width:0;background:var(--lime);border-radius:8px;box-shadow:0 0 18px var(--lime)}
+.card{position:absolute;left:90px;width:900px;border-radius:44px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.14);box-shadow:0 40px 120px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(30px);overflow:hidden}
+.pill{display:inline-flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;font-weight:700;font-size:30px}
+.title{font-family:Mont;font-weight:900;font-size:128px;line-height:.92;letter-spacing:-.035em}
+.sub{font-size:44px;font-weight:500;color:#C8D0CA;line-height:1.25}
+.sub b{color:var(--lime);font-weight:800}
+.bar{height:22px;border-radius:12px;background:rgba(255,255,255,.14)}
+#cap{position:absolute;left:60px;right:60px;top:1500px;text-align:center;font-family:Mont;font-weight:900;font-size:66px;line-height:1.1;letter-spacing:-.01em;text-transform:uppercase}
+#cap span{display:inline-block;margin:0 10px;text-shadow:0 6px 30px rgba(0,0,0,.7)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}
+#wipe{position:absolute;left:0;right:0;height:2400px;top:-2400px;background:var(--lime)}
+.ghost{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.16)}
+.tile{display:inline-flex;align-items:center;justify-content:center;flex:none;background:#fff;color:#030403;font-family:Mont;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style></head>
+<body><div id="stage">
+  <div class="bg" id="bg">
+    <div class="blob" id="b1" style="width:900px;height:900px;background:var(--violet)"></div>
+    <div class="blob" id="b2" style="width:800px;height:800px;background:var(--deep)"></div>
+    <div class="blob" id="b3" style="width:600px;height:600px;background:var(--lime);opacity:.18"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div id="scenes"></div>
+  <div id="prog"></div>
+  <div id="cap"></div>
+  <div id="wipe"></div>
+  <div id="flash"></div>
+  <div class="vig"></div>
+</div>
+<script>
+const D = window.__DATA__;
+const $ = (s,el=document)=>el.querySelector(s);
+const $$ = (s,el=document)=>[...el.querySelectorAll(s)];
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const eo=t=>1-Math.pow(1-clamp(t),3);
+const eo5=t=>1-Math.pow(1-clamp(t),5);
+const eio=t=>{t=clamp(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+const back=t=>{t=clamp(t);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const P=(t,a,d)=>clamp((t-a)/d);
+function st(el,o){for(const k in o) el.style[k]=o[k];}
+function pop(el,t,a,d=.45,from=.6){const p=P(t,a,d);st(el,{opacity:clamp(p*3),transform:`scale(${lerp(from,1,back(p))})`});}
+function rise(el,t,a,d=.5,dy=60){const p=eo(P(t,a,d));st(el,{opacity:p,transform:`translateY(${(1-p)*dy}px)`,filter:`blur(${(1-p)*10}px)`});}
+function typed(el,txt,t,a,cps=26){const n=Math.floor(clamp((t-a)*cps,0,txt.length));el.textContent=txt.slice(0,n);return n<txt.length;}
+function mk(html){const d=document.createElement('div');d.innerHTML=html.trim();return d.firstChild;}
+const scenesEl=$('#scenes');
+
+/* ---------- content: teaching shots (house delivery). Each visual stays up and changes state on the spoken words. ---------- */
+const S=D.segs, segBy=Object.fromEntries(S.map(s=>[s.key,s]));
+const W=(seg,re,n=0)=>{const ws=segBy[seg].words.filter(x=>re.test(x.w));return ws[n]?ws[n].s:null;};
+const ST=k=>segBy[k].start;
+const END=D.end;
+let _gid=0;
+const LT=(svg,size,r)=>{const id='g'+(++_gid);return `<span class="tile" style="width:${size}px;height:${size}px;border-radius:${r}px;padding:${Math.round(size*.17)}px;background:#fff">${svg.replace(/igg/g,id)}</span>`;};
+const LOGO_G=`__G__`;
+const DOC=`<svg width="100%" height="100%" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="none" stroke="#030403" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 2v5h5M9 12h7M9 16h7" stroke="#030403" stroke-width="2.2"/></svg>`;
+const TICK=(s=34,c='#030403')=>`<svg width="${s}" height="${s}" viewBox="0 0 26 26"><path d="M4 14l6 6L22 6" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CARD='background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.16);border-radius:40px';
+
+
+/* ---------- helpers + original illustrations ---------- */
+const CUR=`<svg width="70" height="70" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#030403" stroke-width="1.5"/></svg>`;
+const SEND=s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z" fill="#22E06F" stroke="#030403" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+const MAG=(s,c='#5F6368')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" fill="none" stroke="${c}" stroke-width="2.6"/><path d="M15 15l6 6" stroke="${c}" stroke-width="2.8" stroke-linecap="round"/></svg>`;
+const RED='#E5484D';
+const PERSON=(h,col)=>`<svg width="${h*.7}" height="${h}" viewBox="0 0 70 100"><circle cx="35" cy="22" r="17" fill="${col}" stroke="#030403" stroke-width="2.5"/><path d="M6 99 Q6 46 35 44 Q64 46 64 99z" fill="${col}" stroke="#030403" stroke-width="2.5"/></svg>`;
+$('#prog').innerHTML='<div class="seg"><i></i></div>'.repeat(4);
+const AMB='#F5B940';
+
+/* proof "browser card" holding a real screenshot (2x crop, phone-width reflow, green highlight). Badge sits above the card so narrow cards keep the full URL. */
+const PR={
+  keywordless:{src:'proof/k_keywordless.png',w:650,h:408,cw:980,lab:'support.google.com/google-ads/answer/15910187'},
+  source:{src:'proof/k_source.png',w:510,h:338,cw:600,lab:'support.google.com/google-ads/answer/15910187'},
+  brand:{src:'proof/k_brand.png',w:650,h:174,cw:980,lab:'support.google.com/google-ads/answer/15910187'},
+  toggle:{src:'proof/k_toggle.png',w:800,h:156,cw:980,lab:'support.google.com/google-ads/answer/15910187'},
+  wait:{src:'proof/k_wait.png',w:800,h:292,cw:900,lab:'support.google.com/google-ads/answer/16470459'},
+};
+const PROOF=(k,cls,top)=>{const p=PR[k];const iw=p.cw-36, ih=Math.round(iw*p.h/p.w); const fs=p.cw>=800?22:p.cw>=640?18:15;
+  return `<div class="abs pf ${cls}" style="left:${(1080-p.cw)/2}px;width:${p.cw}px;top:${top}px;opacity:0">
+  <div class="mono" style="position:absolute;right:6px;top:-46px;font-size:20px;color:#0E7A3C;background:#DDF7E8;padding:6px 14px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.4)">REAL SCREENSHOT</div>
+  <div style="border-radius:26px;background:#fff;box-shadow:0 30px 90px rgba(0,0,0,.6);overflow:hidden">
+  <div style="height:54px;background:#EEF1EF;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid #D8DDD9"><i style="flex:none;width:14px;height:14px;border-radius:50%;background:#E5484D"></i><i style="flex:none;width:14px;height:14px;border-radius:50%;background:#F5B940"></i><i style="flex:none;width:14px;height:14px;border-radius:50%;background:#22C55E"></i>
+  <span class="mono" style="margin-left:8px;font-size:${fs}px;color:#3A403C;white-space:nowrap;letter-spacing:0">${p.lab}</span></div>
+  <div style="padding:14px 18px"><img src="${p.src}" style="display:block;width:${iw}px;height:${ih}px"></div></div></div>`;};
+function stamp(el,T,at,tilt=-1.5,out=null){const p=P(T,at,.32); const b=back(p);
+  let o=clamp(p*4); if(out!==null) o*=1-clamp(P(T,out,.25));
+  st(el,{opacity:o,transform:`scale(${lerp(1.5,1,b)}) rotate(${lerp(tilt*3,tilt,b)}deg)`});}
+const chip=(txt,cls,col='#22E06F')=>`<span class="pill ${cls}" style="padding:16px 28px;font:800 36px Inter;background:${col}22;border:2px solid ${col};opacity:0">${txt}</span>`;
+const SBAR=(cls,top)=>`<div class="abs ${cls}" style="left:90px;right:90px;top:${top}px;height:104px;border-radius:60px;background:#fff;display:flex;align-items:center;gap:20px;padding:0 36px;box-shadow:0 20px 60px rgba(0,0,0,.5)">${MAG(46)}<span class="sq" style="font:500 40px Inter;color:#202124;white-space:nowrap"></span><span class="sc" style="width:3px;height:46px;background:#1A73E8"></span></div>`;
+function typeBar(el,T,txt,a,cps=26){const n=Math.floor(clamp((T-a)*cps,0,txt.length)); $('.sq',el).textContent=txt.slice(0,n); $('.sc',el).style.opacity=(Math.floor(T*4)%2)?1:.15;}
+const TOG=(cls,on=true)=>`<span class="tg ${cls}" style="flex:none;position:relative;display:inline-block;width:120px;height:62px;border-radius:40px;background:${on?'#22E06F':'#3A403C'}"><i style="position:absolute;top:7px;left:${on?65:7}px;width:48px;height:48px;border-radius:50%;background:#fff"></i></span>`;
+function setTog(el,on){el.style.background=on?'#22E06F':'#3A403C'; el.firstChild.style.left=(on?65:7)+'px';}
+function slideTog(el,p){el.firstChild.style.left=lerp(7,65,p)+'px'; el.style.background=p>.5?'#22E06F':'#3A403C';}
+
+/* ---------- headline: the spoken words, each blurs in when it is said ---------- */
+const g=(txt,at,lime)=>`<span class="h-w" data-at="${at}" style="display:inline-block;${lime?'color:var(--lime)':''}">${txt}</span>`;
+const L=t=>`<b style="color:var(--lime)">${t}</b>`;
+const HL=[
+  {a:0, lead:'for google search advertisers', size:96, big:g('YOUR ADS SHOW',0)+'<br>'+g('FOR SEARCHES YOU',0)+'<br>'+g('NEVER CHOSE',0,1)},
+  {a:ST('p2')-.12, lead:'running AI Max on search?', size:124, big:g('THIS IS',ST('p2'))+'<br>'+g('YOU.',W('p2',/^you/,1),1)},
+  {a:ST('k1')-.12, lead:'comes with AI Max', size:100, big:g('SEARCH TERM',W('k1',/^AI/))+'<br>'+g('MATCHING: ON',W('k1',/^comes/),1), sub:g('broad match + '+L('keywordless'),W('k1',/^broad/))},
+  {a:ST('k2')-.12, lead:'the catch', size:92, big:g('SOME SELL.',W('k2',/^Some/))+'<br>'+g('SOME JUST SPEND.',W('k2',/^spend/),1), sub:g('where did these '+L('come from?'),W('k2',/^check/))},
+  {a:ST('f0')-.12, lead:'think of it as', size:96, big:g('DISHES YOU',W('f0',/^dishes/))+'<br>'+g('NEVER ORDERED.',W('f0',/^ordered/),1)},
+  {a:ST('f1a')-.12, lead:'step one', size:120, big:g('FIND',W('f1a',/^Find/))+'<br>'+g('THEM.',W('f1a',/^them/),1), sub:g('match type '+L('AI Max')+' · source column',W('f1b',/^AI/))},
+  {a:ST('f2a')-.12, lead:'step two', size:100, big:g('BLOCK WHAT',W('f2a',/^Block/))+'<br>'+g("DOESN'T FIT.",W('f2a',/^fit/),1), sub:g('negatives + '+L('brand exclusions'),W('f2b',/^brand/))},
+  {a:ST('f3a')-.12, lead:'step three', size:104, big:g('LOCK TIGHT',W('f3a',/^tight/))+'<br>'+g('AD GROUPS.',W('f3a',/^groups/),1), sub:g('search term matching → '+L('off'),W('f3b',/^off/))},
+  {a:ST('f4')-.12, lead:'one tip', size:110, big:g('WAIT 2 WEEKS',W('f4',/^tip/))+'<br>'+g('FIRST.',W('f4',/^before/),1), sub:g('then add '+L('negatives'),W('f4',/^negatives/))},
+  {a:ST('y1')-.12, lead:'you checked the bill', size:92, big:g('KEEP WHAT SELLS.',W('y1',/^keep/))+'<br>'+g('STOP THE REST.',W('y1',/^stop/),1)},
+  {a:ST('r1')-.12, lead:'recap · save this', size:70, big:g('FIND THEM.',W('r1',/^Find/))+'<br>'+g("BLOCK WHAT DOESN'T FIT.",W('r1',/^Block/))+'<br>'+g('LOCK TIGHT AD GROUPS.',W('r1',/^Lock/),1)},
+  {a:ST('c1')-.12, cta:true},
+];
+const hlEls=HL.map(h=>{const e=mk(`<div class="scene">${h.cta?'':`<div class="abs" style="top:200px;left:30px;right:30px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+  ${h.lead?`<div class="h-l mono" style="font-size:38px;color:#AEB7B0;text-transform:lowercase">${h.lead}</div>`:''}
+  <div class="h-b" style="font:900 ${h.size||118}px/.95 Mont;letter-spacing:-.035em;text-transform:uppercase;white-space:nowrap">${h.big}</div>
+  ${h.sub?`<div class="h-s" style="font:700 44px Inter;color:#C8D0CA">${h.sub}</div>`:''}</div>`}</div>`);scenesEl.appendChild(e);return e;});
+
+/* ---------- V1 (pain): a search you never added as a keyword triggers your ad; Google's own word for it ---------- */
+const Q='who fixes roof leaks on weekends';
+const vPain=mk(`<div class="scene">
+  ${SBAR('sb',650)}
+  <div class="abs ad" style="left:90px;right:90px;top:800px;padding:30px 34px;${CARD};opacity:0">
+    <div class="mono" style="font-size:22px;color:#AEB7B0">SEARCH RESULT · EXAMPLE</div>
+    <div style="margin-top:18px;display:flex;align-items:center;gap:14px"><b style="font:800 26px Inter">Sponsored</b><span style="font:500 26px Inter;color:#AEB7B0">example-roofing.com</span></div>
+    <div style="margin-top:10px;font:800 46px Inter;color:#8AB4F8">Same-Day Roof Repair · Free Quote</div>
+    <div style="margin-top:8px;font:500 30px Inter;color:#C8D0CA">Licensed roofers. Call today.</div>
+    <div class="you abs pill" style="right:24px;top:20px;padding:8px 18px;font:900 24px Mont;background:var(--lime);color:#030403">YOUR AD</div></div>
+  <div class="abs kw" style="left:90px;right:90px;top:1150px;padding:26px 32px;border-radius:30px;border:3px solid ${AMB};background:rgba(245,185,64,.12);display:flex;justify-content:space-between;align-items:center;opacity:0">
+    <span style="font:800 38px Inter">Keyword you added</span><span style="font:900 46px Mont;color:${AMB}">NONE</span></div>
+  ${PROOF('keywordless','pk',700)}
+</div>`);
+scenesEl.appendChild(vPain);
+function rPain(T,el){
+  typeBar(el,T,Q,-.4,30);
+  const sh=W('p1',/^searches/)-.1; rise($('.ad',el),T,sh,.4,40); if(T<sh) $('.ad',el).style.opacity=0;
+  const kw=W('p1',/^keyword/)-.15; pop($('.kw',el),T,kw,.4,.6); if(T<kw) $('.kw',el).style.opacity=0;
+  const kl=W('p1',/^keywordless/)-.1; stamp($('.pk',el),T,kl,-1.5);
+  ['.sb','.ad','.kw'].forEach(k=>{if(T>kl) $(k,el).style.filter=`blur(${clamp(P(T,kl,.3))*4}px)`;});}
+
+/* ---------- V2 (poke 1): AI Max on → search term matching comes on with it → broad + keywordless → new searches ---------- */
+const vOn=mk(`<div class="scene">
+  <div class="abs cc" style="left:90px;right:90px;top:650px;padding:30px 34px;${CARD}">
+    <div class="mono" style="font-size:22px;color:#AEB7B0">SEARCH CAMPAIGN SETTINGS · EXAMPLE</div>
+    <div style="margin-top:24px;display:flex;justify-content:space-between;align-items:center"><span style="font:900 54px Mont">AI Max</span>${TOG('t1',false)}</div>
+    <div class="r2" style="margin-top:26px;padding:22px 24px;border-radius:24px;border:2px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);opacity:0">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span style="font:800 40px Inter">↳ Search term matching</span>${TOG('t2',true)}</div>
+      <div class="dflt mono" style="margin-top:10px;font-size:24px;color:${AMB};opacity:0">ON BY DEFAULT</div></div></div>
+  <div class="abs" style="left:0;right:0;top:1090px;display:flex;justify-content:center;gap:20px">${chip('Broad match','cb')}${chip('Keywordless','ck',AMB)}</div>
+  <div class="abs" style="left:60px;right:60px;top:1200px;display:flex;flex-wrap:wrap;justify-content:center;gap:14px">${['+ roof leak weekend help','+ emergency tarp service','+ who fixes roofs fast'].map(x=>`<div class="nb pill" style="padding:12px 22px;font:800 28px Inter;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.3);opacity:0">${x}</div>`).join('')}</div>
+</div>`);
+scenesEl.appendChild(vOn);
+function rOn(T,el){rise($('.cc',el),T,A('k1')+.05,.4,40);
+  const ai=W('k1',/^AI/)-.05; slideTog($('.t1',el),eo(P(T,ai,.25))); const cc=$('.cc',el); cc.style.borderColor=T>ai+.2?'#22E06F':'rgba(255,255,255,.16)';
+  const se=W('k1',/^search/)-.15; rise($('.r2',el),T,se,.4,30); if(T<se) $('.r2',el).style.opacity=0;
+  const co=W('k1',/^comes/); pop($('.dflt',el),T,co,.35,.6); if(T<co) $('.dflt',el).style.opacity=0;
+  const br=W('k1',/^broad/)-.05; pop($('.cb',el),T,br,.4,.5); if(T<br) $('.cb',el).style.opacity=0;
+  const kl=W('k1',/^keywordless/)-.05; pop($('.ck',el),T,kl,.4,.5); if(T<kl) $('.ck',el).style.opacity=0;
+  const nw=W('k1',/^new/)-.15; $$('.nb',el).forEach((b,i)=>{const at=nw+i*.18; pop(b,T,at,.35,.5); if(T<at) b.style.opacity=0; else b.style.transform+=` translateY(${Math.sin(T*2+i)*6}px)`;});}
+
+/* ---------- V3 (poke 2): some searches sell, some just spend; budget drains; where did they come from? ---------- */
+const ROWS=[['roof repair quote',1],['emergency roof fix',1],['roofing jobs hiring',0],['diy roof shingles',0]];
+const vSpend=mk(`<div class="scene">
+  <div class="abs tl" style="left:70px;right:70px;top:650px;padding:28px 30px;${CARD};opacity:0">
+    <div class="mono" style="font-size:22px;color:#AEB7B0;display:flex;justify-content:space-between"><span>SEARCH TERMS · AI MAX · EXAMPLE</span><span class="wq" style="color:${AMB};opacity:0">SOURCE ?</span></div>
+    ${ROWS.map(([x,ok])=>`<div class="sr" data-ok="${ok}" style="margin-top:14px;height:96px;padding:0 22px;border-radius:20px;border:2px solid transparent;background:rgba(255,255,255,.06);display:flex;justify-content:space-between;align-items:center">
+      <span style="font:700 32px Inter">${x}</span><span class="rv" style="font:800 28px Inter;opacity:0;color:${ok?'var(--lime)':'#FF8A8D'}">${ok?'✓ conversion':'spend · 0 conv'}</span></div>`).join('')}</div>
+  <div class="abs bm" style="left:70px;right:70px;top:1230px;padding:22px 30px;${CARD};opacity:0">
+    <div class="mono" style="font-size:22px;color:#AEB7B0;display:flex;justify-content:space-between"><span>DAILY BUDGET · EXAMPLE</span><span class="bp">100%</span></div>
+    <div style="margin-top:14px;height:30px;border-radius:16px;background:rgba(255,255,255,.12);overflow:hidden"><i class="bf" style="display:block;height:100%;width:100%;background:var(--lime);border-radius:16px"></i></div></div>
+</div>`);
+scenesEl.appendChild(vSpend);
+function rSpend(T,el){rise($('.tl',el),T,A('k2')+.05,.4,40);
+  const sa=W('k2',/^sales/)-.1, sp=W('k2',/^spend/)-.1, bu=W('k2',/^budget/)-.1, wh=W('k2',/^where/)-.1;
+  let gi=0, ri=0; $$('.sr',el).forEach(r=>{const ok=+r.dataset.ok; const at=ok?sa+(gi++)*.2:sp+(ri++)*.2; const on=T>at; const rv=$('.rv',r);
+    rv.style.opacity=on?1:0; r.style.borderColor=on?(ok?'#22E06F':RED):'transparent'; r.style.background=on?(ok?'rgba(34,224,111,.12)':'rgba(229,72,77,.12)'):'rgba(255,255,255,.06)';});
+  rise($('.bm',el),T,bu-.3,.35,30); if(T<bu-.3) $('.bm',el).style.opacity=0;
+  const d=eio(P(T,bu,1.6)); const w=lerp(100,28,d); $('.bf',el).style.width=w+'%'; $('.bf',el).style.background=w<50?RED:'var(--lime)'; $('.bp',el).textContent=Math.round(w)+'%';
+  $('.wq',el).style.opacity=T>wh?(Math.floor(T*3)%2?1:.5):0;}
+
+/* ---------- V4 (metaphor): a waiter brings dishes you never ordered; some are great; you still check the bill ---------- */
+const DISH=i=>`<div class="dish" style="position:absolute;left:${i*150}px;top:0;width:130px;height:110px">
+  <div style="position:absolute;left:30px;top:52px;width:70px;height:30px;border-radius:35px 35px 6px 6px;background:${['#F5B940','#22E06F','#8A938C'][i]}"></div>
+  <svg width="130" height="34" style="position:absolute;left:0;top:76px" viewBox="0 0 130 34"><ellipse cx="65" cy="17" rx="62" ry="13" fill="#F5F8F6" stroke="#030403" stroke-width="2.5"/></svg>
+  <svg class="dome" width="130" height="92" style="position:absolute;left:0;top:0;transform-origin:100% 100%" viewBox="0 0 130 92"><path d="M8 88 Q8 18 65 18 Q122 18 122 88 Z" fill="#C8D0CA" stroke="#030403" stroke-width="2.5"/><circle cx="65" cy="12" r="8" fill="#C8D0CA" stroke="#030403" stroke-width="2.5"/></svg>
+  <div class="mk" style="position:absolute;left:35px;top:-78px;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;opacity:0"></div></div>`;
+const vWait=mk(`<div class="scene">
+  <div class="abs wc" style="left:70px;right:70px;top:650px;height:560px;${CARD};overflow:hidden">
+    <div class="mono" style="position:absolute;left:34px;top:28px;font-size:22px;color:#AEB7B0">YOUR TABLE</div>
+    <div style="position:absolute;left:0;right:0;top:500px;height:2px;background:rgba(255,255,255,.14)"></div>
+    <div class="wt" style="position:absolute;left:0;top:0;width:700px;height:500px">
+      <div style="position:absolute;left:40px;top:130px">${PERSON(360,'#F5F8F6')}</div>
+      <svg style="position:absolute;left:60px;top:150px" width="200" height="200" viewBox="0 0 200 200"><path d="M72 128 L97 141 L72 154 Z M124 128 L99 141 L124 154 Z" fill="#030403"/><path d="M150 150 L190 136" stroke="#030403" stroke-width="16" stroke-linecap="round"/><path d="M150 150 L190 136" stroke="#F5F8F6" stroke-width="11" stroke-linecap="round"/></svg>
+      <div style="position:absolute;left:230px;top:282px;width:470px;height:16px;border-radius:8px;background:#AEB7B0;border:2px solid #030403"></div>
+      <div style="position:absolute;left:245px;top:174px">${[0,1,2].map(DISH).join('')}</div></div>
+    <div class="no abs pill" style="left:290px;top:84px;padding:10px 22px;font:900 28px Mont;background:rgba(245,185,64,.18);border:2px solid ${AMB};color:#fff;opacity:0">NOT ON YOUR ORDER</div>
+    <div class="bill abs" style="left:730px;top:110px;width:180px;height:330px;opacity:0">
+      <div style="position:absolute;inset:0;background:#fff;border-radius:10px 10px 0 0;padding:18px 16px;color:#030403">
+        <div style="font:900 30px Mont;text-align:center">BILL</div>
+        ${['Dish 1','Dish 2','Dish 3'].map((x,i)=>`<div class="bl" style="margin-top:16px;display:flex;justify-content:space-between;font:700 22px Inter;padding:4px 6px;border-radius:6px"><span>${x}</span><span>${['✓','✓','✕'][i]}</span></div>`).join('')}
+        <div style="margin-top:20px;height:3px;background:#030403"></div><div style="margin-top:12px;font:900 24px Mont">TOTAL</div></div>
+      <div class="mg2 abs" style="left:70px;top:150px;opacity:0">${MAG(120,'#22E06F')}</div></div>
+  </div>
+  <div class="abs" style="left:70px;right:70px;top:1240px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">${['Find them','Block misfits','Lock tight ad groups'].map((x,i)=>`<div class="sp" style="text-align:center;padding:20px 10px;border-radius:24px;${CARD};font:900 30px/1.1 Mont;opacity:0"><span class="mono" style="display:block;font-size:20px;color:var(--lime)">STEP ${i+1}</span>${x}</div>`).join('')}</div>
+</div>`);
+scenesEl.appendChild(vWait);
+function rWait(T,el,a){rise($('.wc',el),T,a,.4,40);
+  const wa=W('f0',/^waiter/)-.2; const p=eo(P(T,wa,.7)); $('.wt',el).style.transform=`translateX(${lerp(-720,0,p)}px) translateY(${p<1?Math.abs(Math.sin(T*10))*-8:0}px)`;
+  const nv=W('f0',/^never/)-.1, gr=W('f0',/^great/)-.15, bi=W('f0',/^bill/)-.25, ch=W('f0',/^check/)-.1;
+  pop($('.no',el),T,nv,.35,.6); if(T<nv) $('.no',el).style.opacity=0; else if(T>gr) $('.no',el).style.opacity=1-clamp(P(T,gr,.2));
+  const so=W('f0',/^Some/)-.15;
+  $$('.dish',el).forEach((d,i)=>{const lift=eo(P(T,so+i*.15,.35)); $('.dome',d).style.transform=`translate(${lift*40}px,${lift*-50}px) rotate(${lift*30}deg)`; $('.dome',d).style.opacity=1-lift*.6;
+    const m=$('.mk',d); const ok=i<2; const at=gr+i*.15; m.style.background=ok?'#22E06F':RED; m.innerHTML=ok?TICK(34):'<b style="font:900 34px Mont;color:#fff">✕</b>'; pop(m,T,at,.35,.4); if(T<at) m.style.opacity=0;});
+  const b=$('.bill',el); const bp=eo(P(T,bi,.45)); b.style.opacity=bp; b.style.transform=`translateY(${(1-bp)*300}px) rotate(${(1-bp)*8+2}deg)`;
+  $('.mg2',el).style.opacity=clamp(P(T,ch,.2)); $('.mg2',el).style.transform=`translate(${Math.sin(T*3)*10}px,${T>ch?eo(P(T,ch,.5))*18:0}px)`;
+  $$('.bl',el).forEach((x,i)=>{x.style.background=(i===2&&T>ch+.2)?'rgba(229,72,77,.25)':'transparent';});
+  const hb=W('f0',/^Here/); $$('.sp',el).forEach((s,i)=>{const at=hb-.05+i*.18; pop(s,T,at,.35,.6); if(T<at) s.style.opacity=0;});}
+
+/* ---------- V5: the steps (find / block / lock / wait tip), each with Google's own words ---------- */
+const RP=[['roof repair near me','Broad match expansion',0],['fix roof leak fast','Keywordless',1]];
+const GRID='display:grid;grid-template-columns:320px 200px 1fr;align-items:center';
+const ADG=[['Roof repair – general',1],['Brand – exact terms',0],['Emergency – broad',1]];
+const vStep=mk(`<div class="scene">
+  <div class="c1"><div class="abs rp" style="left:70px;right:70px;top:640px;padding:26px 28px;${CARD};opacity:0">
+    <div class="mono" style="font-size:22px;color:#AEB7B0">SEARCH TERMS REPORT · EXAMPLE</div>
+    <div class="mono" style="margin-top:12px;font-size:20px;color:#8A938C;${GRID}"><span style="padding-left:18px">SEARCH TERM</span><span class="mth">MATCH TYPE</span><span class="srh">SOURCE</span></div>
+    ${RP.map(([x,s,k])=>`<div class="rw" style="margin-top:14px;height:96px;border-radius:18px;background:rgba(255,255,255,.06);${GRID}">
+      <span style="font:700 28px Inter;padding-left:18px">${x}</span><span><span class="mt" style="display:inline-block;padding:8px 16px;border-radius:999px;font:800 26px Inter;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2)">AI Max</span></span>
+      <span><span class="sv" style="display:inline-block;padding:8px 16px;border-radius:999px;font:800 24px Inter;background:${k?'rgba(245,185,64,.15)':'rgba(34,224,111,.12)'};border:2px solid ${k?AMB:'#22E06F'};opacity:0">${s}</span></span></div>`).join('')}</div>
+    ${PROOF('source','ps',1010)}</div>
+  <div class="c2"><div class="abs ng" style="left:70px;right:70px;top:640px;padding:26px 28px;${CARD};opacity:0">
+    <div class="mono" style="font-size:22px;color:#AEB7B0">SEARCH TERMS REPORT · EXAMPLE</div>
+    <div class="nr" style="position:relative;margin-top:14px;height:96px;padding:0 18px;border-radius:18px;border:2px solid transparent;background:rgba(255,255,255,.06);display:flex;justify-content:space-between;align-items:center">
+      <span style="position:relative;font:700 30px Inter">free roof repair course<i class="nk" style="position:absolute;left:-4px;right:-4px;top:50%;height:4px;background:${RED};transform:scaleX(0);transform-origin:left"></i></span>
+      <span class="z0" style="font:800 26px Inter;color:#FF8A8D">0 conv</span>
+      <span class="nbtn abs pill" style="right:14px;top:16px;padding:12px 20px;font:800 26px Inter;background:#F5F8F6;color:#030403;opacity:0">⊘ Add as negative keyword</span>
+      <span class="ndone abs pill" style="right:14px;top:16px;padding:12px 20px;font:800 26px Inter;background:rgba(229,72,77,.2);border:2px solid ${RED};opacity:0">⊘ Negative keyword</span></div></div>
+    <div class="abs" style="left:0;right:0;top:846px;display:flex;justify-content:center">${chip('Brand exclusions · campaign level','bx')}</div>
+    ${PROOF('brand','pb',990)}</div>
+  <div class="c3"><div class="abs ag" style="left:70px;right:70px;top:640px;padding:26px 28px;${CARD};opacity:0">
+    <div class="mono" style="font-size:22px;color:#AEB7B0;display:flex;justify-content:space-between"><span>AD GROUP SETTINGS · EXAMPLE</span><span>SEARCH TERM MATCHING</span></div>
+    ${ADG.map(([x,k])=>`<div class="ar" style="margin-top:12px;height:84px;padding:0 20px;border-radius:18px;border:2px solid transparent;background:rgba(255,255,255,.06);display:flex;justify-content:space-between;align-items:center">
+      <span style="font:800 32px Inter">${x}</span><span style="display:flex;align-items:center;gap:16px"><b class="ol mono" style="font-size:22px;color:#8A938C">ON</b>${TOG('t'+k,true)}</span></div>`).join('')}
+    <div class="hand2 abs" style="left:0;top:0;opacity:0">${CUR}</div></div>
+    ${PROOF('toggle','pt',1060)}</div>
+  <div class="c4"><div class="abs cal" style="left:70px;right:70px;top:640px;padding:26px 28px;${CARD};opacity:0">
+    <div class="mono" style="font-size:22px;color:#AEB7B0;display:flex;justify-content:space-between"><span>DAYS SINCE AI MAX ON · EXAMPLE</span><span class="rdy" style="color:var(--lime);opacity:0">✓ NOW ADD NEGATIVES</span></div>
+    <div style="margin-top:16px;display:grid;grid-template-columns:repeat(7,1fr);gap:12px">${Array.from({length:14},(_,i)=>`<div class="dc" style="height:92px;border-radius:16px;border:2px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;font:900 36px Mont;color:#8A938C">${i+1}</div>`).join('')}</div></div>
+    ${PROOF('wait','pw',1000)}</div>
+</div>`);
+scenesEl.appendChild(vStep);
+function rStep(T,el){const s2=A('f2a'), s3=A('f3a'), s4=A('f4');
+  const c=T<s2?1:T<s3?2:T<s4?3:4; ['.c1','.c2','.c3','.c4'].forEach((k,i)=>$(k,el).style.display=c===i+1?'block':'none');
+  if(c===1){rise($('.rp',el),T,A('f1a')+.1,.4,40);
+    const mt=W('f1b',/^match/)-.1, ai=W('f1b',/^AI/)-.1, so=W('f1b',/^source/)-.1, br=W('f1b',/^broad/)-.1, kl=W('f1b',/^keywordless/)-.1;
+    $('.mth',el).style.color=T>mt?'#22E06F':'#8A938C'; $('.srh',el).style.color=T>so?'#22E06F':'#8A938C';
+    $$('.mt',el).forEach((m,i)=>{const on=T>ai+i*.12; m.style.background=on?'#22E06F':'rgba(255,255,255,.08)'; m.style.color=on?'#030403':'#fff'; m.style.borderColor=on?'#22E06F':'rgba(255,255,255,.2)'; m.style.boxShadow=on?'0 0 30px rgba(34,224,111,.4)':'none';});
+    $$('.sv',el).forEach((s,i)=>{const at=i?kl:br; pop(s,T,at,.35,.5); if(T<at) s.style.opacity=0;});
+    stamp($('.ps',el),T,so,-1.5);}
+  if(c===2){rise($('.ng',el),T,A('f2a')+.1,.4,40);
+    const ad=W('f2b',/^Add/)-.1, ng=W('f2b',/^negative/)+.05, bx=W('f2b',/^brand/)-.15, ex=W('f2b',/^exclusions/)+.1;
+    const nb=$('.nbtn',el); pop(nb,T,ad,.3,.6); if(T<ad) nb.style.opacity=0; if(T>ng) nb.style.opacity=0;
+    $('.z0',el).style.opacity=T>ad?0:1;
+    const dn=$('.ndone',el); pop(dn,T,ng,.3,.7); if(T<ng) dn.style.opacity=0;
+    $('.nk',el).style.transform=`scaleX(${eo(P(T,ng,.3))})`; $('.nr',el).style.borderColor=T>ng?RED:'transparent';
+    pop($('.bx',el),T,bx,.4,.5); if(T<bx) $('.bx',el).style.opacity=0;
+    stamp($('.pb',el),T,ex,1.5);}
+  if(c===3){rise($('.ag',el),T,A('f3a')+.1,.4,40);
+    const sw=W('f3b',/^switch/)-.1, of=W('f3b',/^off/)-.1, lv=W('f3b',/^Leave/)-.1;
+    const h=$('.hand2',el); const hp=eo(P(T,sw-.6,.8)); h.style.opacity=T>sw-.6&&T<lv+.5?1:0; h.style.transform=`translate(${lerp(560,770,hp)}px,${lerp(420,210,hp)}px) scale(${T>of&&T<of+.15?.85:1})`;
+    $$('.ar',el).forEach((r,i)=>{const tg=$('.tg',r), ol=$('.ol',r);
+      if(i===1){const p=eo(P(T,of,.25)); slideTog(tg,1-p); ol.textContent=p>.5?'OFF':'ON'; ol.style.color=p>.5?'#FF8A8D':'#8A938C'; r.style.borderColor=p>.5?'#F5F8F6':'transparent';}
+      else {const on=T>lv+(i?0.15:0); r.style.borderColor=on?'#22E06F':'transparent'; r.style.boxShadow=on?'0 0 30px rgba(34,224,111,.25)':'none'; ol.style.color=on?'#22E06F':'#8A938C';}});
+    stamp($('.pt',el),T,sw,-1);}
+  if(c===4){rise($('.cal',el),T,A('f4')+.1,.4,40);
+    const tw=W('f4',/^two/)-.1; $$('.dc',el).forEach((d,i)=>{const on=T>tw+i*.11; d.style.background=on?'rgba(34,224,111,.18)':'rgba(255,255,255,.05)'; d.style.borderColor=on?'#22E06F':'rgba(255,255,255,.16)'; d.style.color=on?'#F5F8F6':'#8A938C';});
+    const ng=W('f4',/^negatives/)-.1; $('.rdy',el).style.opacity=clamp(P(T,ng,.2));
+    stamp($('.pw',el),T,W('f4',/^Google/)-.1,-1.5);}}
+
+/* ---------- V6 (payoff): example account, conversions up, wasted spend down ---------- */
+const vPay=mk(`<div class="scene">
+  <div class="abs" style="left:70px;right:70px;top:650px;display:grid;grid-template-columns:1fr 1fr;gap:20px">
+    <div class="m1" style="padding:28px;${CARD};opacity:0"><div class="mono" style="font-size:22px;color:#AEB7B0">CONVERSIONS</div><div class="v1" style="margin-top:12px;font:900 100px Mont">24</div><div class="d1 pill" style="margin-top:8px;padding:8px 18px;font:800 26px Inter;background:rgba(34,224,111,.15);border:2px solid #22E06F;opacity:0">▲ kept what sells</div>
+      <div style="margin-top:20px;height:120px;display:flex;align-items:flex-end;gap:10px">${[40,46,44,58,66,78,90].map(h=>`<i class="g1" data-h="${h}" style="flex:1;height:30%;background:#22E06F;border-radius:6px 6px 0 0"></i>`).join('')}</div></div>
+    <div class="m2" style="padding:28px;${CARD};opacity:0"><div class="mono" style="font-size:22px;color:#AEB7B0">WASTED SPEND</div><div class="v2" style="margin-top:12px;font:900 100px Mont">$410</div><div class="d2 pill" style="margin-top:8px;padding:8px 18px;font:800 26px Inter;background:rgba(34,224,111,.15);border:2px solid #22E06F;opacity:0">▼ misfits blocked</div>
+      <div style="margin-top:20px;height:120px;display:flex;align-items:flex-end;gap:10px">${[90,84,80,60,44,30,22].map(h=>`<i class="g2" data-h="${h}" style="flex:1;height:90%;background:#FF8A8D;border-radius:6px 6px 0 0"></i>`).join('')}</div></div></div>
+  <div class="abs mono" style="left:0;right:0;top:1140px;text-align:center;font-size:24px;color:#8A938C">EXAMPLE ACCOUNT · ILLUSTRATION</div>
+</div>`);
+scenesEl.appendChild(vPay);
+function rPay(T,el,a){pop($('.m1',el),T,a+.15,.4,.7); pop($('.m2',el),T,a+.3,.4,.7);
+  const ke=W('y1',/^keep/)-.05, so=W('y1',/^stop/)-.05;
+  const p1=eo(P(T,ke,1.2)), p2=eo(P(T,so,1.1));
+  $('.v1',el).textContent=Math.round(lerp(24,31,p1)); $('.v1',el).style.color=p1>0?'var(--lime)':'#F5F8F6';
+  $('.v2',el).textContent='$'+Math.round(lerp(410,160,p2)); $('.v2',el).style.color=p2>.99?'var(--lime)':'#F5F8F6';
+  $$('.g1',el).forEach((b,i)=>{b.style.height=lerp(30,+b.dataset.h,eo(P(T,ke+i*.08,.5)))+'%';});
+  $$('.g2',el).forEach((b,i)=>{const q=eo(P(T,so+i*.08,.5)); b.style.height=lerp(90,+b.dataset.h,q)+'%'; b.style.background=q>.9?'#22E06F':'#FF8A8D';});
+  pop($('.d1',el),T,ke+.6,.35,.6); if(T<ke+.6) $('.d1',el).style.opacity=0;
+  pop($('.d2',el),T,so+.6,.35,.6); if(T<so+.6) $('.d2',el).style.opacity=0;}
+
+/* ---------- V7: recap ---------- */
+const RC=[['Find them: match type AI Max + source',/^Find/,0,0],["Block what doesn't fit: negatives, brand exclusions",/^Block/,0,0],['Lock tight ad groups: matching off',/^Lock/,0,0],['Wait 2 weeks before adding negatives',/^groups/,0,.45]];
+const vRec=mk(`<div class="scene"><div class="abs" style="left:70px;right:70px;top:640px;display:flex;flex-direction:column;gap:20px">${RC.map(([x])=>`<div class="rr" style="display:flex;align-items:center;gap:22px;padding:26px;border-radius:26px;border:2px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06)"><span class="rb" style="flex:none;width:60px;height:60px;border-radius:16px;border:4px solid #8A938C;display:flex;align-items:center;justify-content:center"></span><span style="font:800 36px/1.2 Inter">${x}</span></div>`).join('')}</div></div>`);
+scenesEl.appendChild(vRec);
+function rRec(T,el,a){$$('.rr',el).forEach((r,i)=>{rise(r,T,a+.1+i*.1,.35,30); const on=T>=W('r1',RC[i][1],RC[i][2])-.05+RC[i][3]; const b=$('.rb',r);
+  b.style.borderColor=on?'#22E06F':'#8A938C'; b.style.background=on?'#22E06F':'transparent'; b.innerHTML=on?TICK(36):''; r.style.borderColor=on?'rgba(34,224,111,.6)':'rgba(255,255,255,.16)';});}
+
+/* ---------- V8: CTA ---------- */
+const ANG=['AI Max match type','Source column','Brand exclusions',"Google's own words"];
+const vCta=mk(`<div class="scene">
+  <div class="abs c-t" style="top:290px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:16px"><span>${SEND(48)}</span><span class="mono" style="font-size:32px;color:var(--lime)">SEND THIS TO WHOEVER</span></div>
+  <div class="abs c-w" style="top:360px;left:0;right:0;text-align:center;font-family:ISerif;font-size:56px;color:#D8E0DA">runs your Google Ads</div>
+  <div class="abs" style="left:90px;right:90px;top:480px;display:grid;grid-template-columns:1fr 1fr;gap:18px">${ANG.map((a,i)=>`<div class="c-g ghost" style="border-radius:28px;padding:18px 20px;display:flex;align-items:center;gap:16px"><span class="tile" style="width:56px;height:56px;border-radius:16px;font:700 22px Mono">${String(i+1).padStart(2,'0')}</span><span style="font:800 30px Inter">${a}</span></div>`).join('')}</div>
+  <div class="abs c-f" style="top:900px;left:0;right:0;text-align:center;font:900 100px Mont;letter-spacing:-.03em">Follow for more</div>
+  <div class="abs c-s" style="top:1030px;left:0;right:0;text-align:center;font-family:ISerif;font-size:76px;color:#D8E0DA">ads, explained with proof</div>
+  <div class="abs c-b pill" style="top:1180px;left:0;right:0;margin:0 auto;width:fit-content;padding:24px 70px;font-size:44px;font-weight:900;background:var(--lime);color:#030403">Follow</div>
+  <div class="abs c-h mono" style="top:1300px;left:0;right:0;text-align:center;font-size:30px;color:#AEB7B0">@tech_blogcorner</div>
+  <div class="abs c-m" style="left:640px;top:1300px;opacity:0">${CUR}</div></div>`);
+scenesEl.appendChild(vCta);
+function rCta(t,el){rise($('.c-t',el),t,0,.3,20); rise($('.c-w',el),t,.15,.3,20); $$('.c-g',el).forEach((g2,i)=>pop(g2,t,.25+i*.08,.35,.6));
+  rise($('.c-f',el),t,.6,.4,30); rise($('.c-s',el),t,.8,.4,30); pop($('.c-b',el),t,1.0,.4,.6); rise($('.c-h',el),t,1.1,.4,20);
+  const tap=1.9; const m=$('.c-m',el); m.style.opacity=clamp(P(t,1.2,.2)); m.style.transform=`translate(${(1-eo(P(t,1.2,.6)))*200}px,${(1-eo(P(t,1.2,.6)))*160-100}px) scale(${t>tap&&t<tap+.15?.85:1})`;
+  const b=$('.c-b',el); if(t>=tap){b.innerHTML='Following ✓'; b.style.background='rgba(255,255,255,.12)'; b.style.color='#fff'; b.style.border='2px solid rgba(255,255,255,.3)';} else {b.innerHTML='Follow'; b.style.background='var(--lime)'; b.style.color='#030403'; b.style.border='none';}}
+
+function A(k){return ST(k)-.12;}
+const VL=[
+  {el:vPain,a:0,b:A('k1'),r:(t,el)=>rPain(t,el)},
+  {el:vOn,a:A('k1'),b:A('k2'),r:(t,el)=>rOn(t+A('k1'),el)},
+  {el:vSpend,a:A('k2'),b:A('f0'),r:(t,el)=>rSpend(t+A('k2'),el)},
+  {el:vWait,a:A('f0'),b:A('f1a'),r:(t,el)=>rWait(t+A('f0'),el,A('f0'))},
+  {el:vStep,a:A('f1a'),b:A('y1'),r:(t,el)=>rStep(t+A('f1a'),el)},
+  {el:vPay,a:A('y1'),b:A('r1'),r:(t,el)=>rPay(t+A('y1'),el,A('y1'))},
+  {el:vRec,a:A('r1'),b:A('c1'),r:(t,el)=>rRec(t+A('r1'),el,A('r1'))},
+  {el:vCta,a:A('c1'),b:END+1,r:rCta},
+];
+const PAYA=A('y1');
+const PS=[A('f1a'),A('f2a'),A('f3a'),A('f4'),A('y1')];
+const NOCAP=['r1','c1'];
+/* captions */
+const capWords=[];
+S.forEach(s=>s.words.forEach((w,k)=>{const nx=s.words[k+1];capWords.push({w:w.w.replace(/[.,]$/,''),s:w.s,e:nx?nx.s:s.start+s.dur,seg:s.key,brk:/[.,!?]$/.test(w.w)});}));
+const chunks=[];let cur=[];
+capWords.forEach((w,i)=>{cur.push(w);const nx=capWords[i+1];if(cur.length>=3||w.brk||!nx||nx.seg!==w.seg){chunks.push(cur);cur=[];}});
+function renderBg(t){
+  st($('#b1'),{left:`${300+Math.sin(t*.35)*180}px`,top:`${200+Math.cos(t*.28)*160}px`});
+  st($('#b2'),{left:`${500+Math.cos(t*.3)*200}px`,top:`${1300+Math.sin(t*.4)*180}px`});
+  st($('#b3'),{left:`${100+Math.sin(t*.5+1)*120}px`,top:`${900+Math.cos(t*.45)*200}px`});
+  st($('#grid'),{transform:`translateY(${(t*30)%90}px)`});
+}
+const cuts=[...new Set([...VL.map(v=>v.a),...HL.map(h=>h.a)])].filter(x=>x>0);
+window.seek=function(t){
+  renderBg(t);
+  HL.forEach((h,i)=>{const b=i+1<HL.length?HL[i+1].a:END+1; const el=hlEls[i]; const vis=t>=h.a&&t<b; el.style.display=vis?'block':'none'; if(!vis)return;
+    if($('.h-l',el)) rise($('.h-l',el),t-h.a,i===0?-1:0,.25,16);
+    $$('.h-w',el).forEach(x=>{const at=+x.dataset.at; const p=i===0?1:eo5(P(t,Math.max(h.a,at-.06),.25)); st(x,{opacity:p,transform:`scale(${lerp(1.2,1,p)})`,filter:`blur(${(1-p)*10}px)`});});
+    if($('.h-n',el)) $('.h-n',el).textContent='+'+Math.round(340*eo(P(t,W('p1',/^three/)-.05,1.2)))+'%';
+  });
+  VL.forEach(v=>{const vis=t>=v.a&&t<v.b; v.el.style.display=vis?'block':'none'; if(!vis)return; const lt=t-v.a;
+    if(v.a>0){const p=eo5(P(lt,0,.3)); st(v.el,{transform:`scale(${lerp(1.05,1,p)})`,opacity:p});} v.r(lt,v.el);});
+  [...$('#prog').children].forEach((s,i)=>{s.firstChild.style.width=`${clamp((t-PS[i])/(PS[i+1]-PS[i]))*100}%`;});
+  st($('#prog'),{opacity:t<PS[0]-.2?0:t<PS[0]+.2?eo(P(t,PS[0]-.2,.4)):(t>PS.at(-1)?1-eo(P(t,PS.at(-1),.3)):1)});
+  const cap=$('#cap'); const ch=chunks.find(c=>t>=c[0].s-.05&&t<c[c.length-1].e+.08);
+  if(!ch||NOCAP.includes(ch[0].seg)){cap.innerHTML='';} else {
+    const pin=eo5(P(t,ch[0].s-.05,.18));
+    cap.innerHTML=ch.map(w=>{const on=t>=w.s&&t<w.e+.05; return `<span style="color:${on?'#22E06F':'#fff'};transform:scale(${on?1.08:1})">${w.w}</span>`}).join(' ');
+    st(cap,{transform:`translateY(${(1-pin)*30}px) scale(${lerp(.9,1,pin)})`,opacity:pin});
+  }
+  let fl=0, wy=-2400; cuts.forEach(c=>{const d=Math.abs(t-c); if(d<.08) fl=Math.max(fl,(1-d/.08)*.3);});
+  const pw=PAYA; if(Math.abs(t-pw)<.21){wy=lerp(1920,-2400,eio((t-pw+.21)/.42));}
+  $('#flash').style.opacity=fl; $('#wipe').style.top=`${wy}px`;
+  return true;
+};
+window.__ready=Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode().catch(()=>0))]).then(()=>true);
+</script></body></html>
