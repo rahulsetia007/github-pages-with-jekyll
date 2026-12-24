@@ -1,0 +1,14 @@
+p1|Run Google search ads? Google can now write your ads, and pick your landing pages.|0.3
+p2|That's not a rumor. It's on Google's own blog.|0.6
+k1|In September, campaigns using broad match or auto-created assets were switched to AI Max, automatically.|0.3
+k2|Dynamic Search Ads are next, in February. Miss the settings, and your budget goes to searches and pages you never picked.|0.6
+f0|Think of AI Max like a new hire. Fast, but it needs rules. Here are three checks I'd do today.|0.5
+f1a|Check one. Your search terms.|0.25
+f1b|Filter the match type for AI Max. If a search doesn't fit your business, add it as a negative.|0.6
+f2a|Check two. Your landing pages.|0.25
+f2b|Google can send clicks to other pages on your site. Exclude the ones that don't sell, like your blog or careers page.|0.6
+f3a|Check three. Your pinned headlines.|0.25
+f3b|With final URL expansion on, Google ignores your pins. If a line must always show, turn expansion off for that campaign.|0.6
+y1|Now AI finds you new customers, on your terms. The right searches, the right pages, the right words.|0.6
+r1|Search terms. Landing pages. Pinned headlines.|0.6
+c1|Send this to whoever runs your Google Ads.|0.3

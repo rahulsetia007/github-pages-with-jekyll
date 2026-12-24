@@ -1,0 +1,14 @@
+p1|Your ad says ten things, and nobody does anything?|0.3
+p2|You might have a communication problem, not a marketing problem.|0.6
+k1|Picture a radio stuck between stations. You hear a bit of everything, and understand nothing.|0.3
+k2|Psychologists call it Hick's law. The more choices you give, the longer people take to decide. And on a feed, nobody waits.|0.6
+f0|Here's how to tune in. One message, one person, one action.|0.5
+f1a|Step one. One message.|0.25
+f1b|Finish this line. We help this person, get this result. One sentence, no more.|0.6
+f2a|Step two. One person.|0.25
+f2b|Write it for one customer, not everyone. Use their words, not your industry's words.|0.6
+f3a|Step three. One action.|0.25
+f3b|Not call, or book, or email, or follow. Just one button.|0.6
+y1|Now your message comes through loud and clear. People get it in a second, and they know exactly what to do.|0.6
+r1|One message. One person. One action.|0.6
+c1|Send this to someone whose ads try to say everything.|0.3

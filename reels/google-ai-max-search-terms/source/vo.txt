@@ -1,0 +1,15 @@
+p1|Your Google ads can now show for searches you never added as a keyword. Google calls it keywordless.|0.3
+p2|If your search campaign runs AI Max, this is about you.|0.6
+k1|When you turn on AI Max, search term matching comes on with it. It uses broad match and keywordless technology to find new searches.|0.3
+k2|Some of those searches bring sales. Some just spend your budget, and most people never check where they came from.|0.6
+f0|Think of a waiter who brings dishes you never ordered. Some are great. But you still check the bill. Here's how.|0.5
+f1a|Step one. Find them.|0.25
+f1b|In the search terms report, look for the match type called AI Max. The source column tells you if it was broad match, or keywordless.|0.6
+f2a|Step two. Block what doesn't fit.|0.25
+f2b|Add the bad searches as negative keywords. And use brand exclusions on the campaign, so you stay away from brands you don't want.|0.6
+f3a|Step three. Lock your tight ad groups.|0.25
+f3b|For an ad group that has to stay exact, switch search term matching off in its settings. Leave it on everywhere else.|0.6
+f4|One tip. Google says wait at least two weeks after turning on AI Max, before you add negatives.|0.6
+y1|Now you keep the new searches that sell, and you stop paying for the ones that don't.|0.6
+r1|Find them. Block what doesn't fit. Lock your tight ad groups.|0.6
+c1|Send this to whoever runs your Google Ads.|0.3

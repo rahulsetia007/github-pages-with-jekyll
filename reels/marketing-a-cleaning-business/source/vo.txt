@@ -1,0 +1,14 @@
+p1|Run a cleaning business, and the phone isn't ringing?|0.3
+p2|Your customers are searching. They just can't find you.|0.6
+k1|Picture a street at night. Every house is dark, except the one with the porch light on.|0.3
+k2|That's who gets the knock. And on Google, that's your competitor, not you.|0.6
+f0|Google says local results depend on relevance, distance, and prominence. Here's how to turn your light on.|0.5
+f1a|Step one. Fill in your Google Business Profile, completely.|0.25
+f1b|Every service you offer, the areas you clean, your hours, and real photos.|0.6
+f2a|Step two. Ask for a review after every clean.|0.25
+f2b|Send the link the same day, while the house still sparkles. And reply to every review.|0.6
+f3a|Step three. Post before and after photos every week.|0.25
+f3b|On your profile, and on Instagram. Nothing sells cleaning like a clean.|0.6
+y1|Now your porch light is on. People search, they see the proof, and your phone starts ringing.|0.6
+r1|Complete your profile. Get reviews after every clean. Post before and afters.|0.6
+c1|Send this to someone who runs a cleaning business.|0.3

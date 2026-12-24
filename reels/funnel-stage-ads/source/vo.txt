@@ -1,0 +1,14 @@
+p1|Showing the same ad to everyone?|0.3
+p2|Strangers, fans, and buyers all see the same thing. That's the problem.|0.6
+k1|It's like proposing on a first date. Right question, wrong moment.|0.3
+k2|New people aren't ready for your offer. And people ready to buy don't need another introduction.|0.6
+f0|Match the ad to the moment. Three stages.|0.5
+f1a|Stage one. Cold. People who don't know you yet.|0.25
+f1b|Teach them something, or make them smile. Tips, memes, or a customer's own video.|0.6
+f2a|Stage two. Warm. They've seen you, but they're not sure.|0.25
+f2b|Show proof. Reviews, the founder's face, and before and afters.|0.6
+f3a|Stage three. Hot. They're ready to buy.|0.25
+f3b|Make the offer clear. What they get, what it costs, and why there's no risk.|0.6
+y1|Now every person sees the right ad, at the right moment. And more of them say yes.|0.6
+r1|Cold, teach. Warm, prove. Hot, offer.|0.6
+c1|Comment FUNNEL, and I'll send you the cheat sheet.|0.3

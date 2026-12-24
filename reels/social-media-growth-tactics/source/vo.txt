@@ -1,0 +1,14 @@
+p1|Posting every day, and your views are still stuck?|0.3
+p2|It's not about posting more. It's about three signals.|0.6
+k1|Think of Instagram like a waiter with free samples. Your video goes to a small table first.|0.3
+k2|If they skip it, the waiter stops. You posted, but almost nobody new sees it.|0.6
+f0|Instagram's head, Adam Mosseri, named the three signals that matter most. Here's how to hit each one.|0.5
+f1a|Signal one. Watch time.|0.25
+f1b|Say the viewer's problem in the first second. No intro, no logo, no hello.|0.6
+f2a|Signal two. Likes per reach.|0.25
+f2b|Give one useful idea, not five. People like what they can use today.|0.6
+f3a|Signal three. Sends per reach.|0.25
+f3b|Make it easy to share. End with, send this to someone who needs it.|0.6
+y1|Now the first table finishes your sample, and passes it on. And the waiter brings it to more and more tables.|0.6
+r1|Hook in one second. One useful idea. Make it easy to send.|0.6
+c1|Send this to a creator who's stuck at a few hundred views.|0.3

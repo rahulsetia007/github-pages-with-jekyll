@@ -1,0 +1,14 @@
+p1|Your ads look like ads, so people scroll right past?|0.3
+p2|Nobody opens an app to watch a sales pitch.|0.6
+k1|Think of a street performer. Nobody stops for a sign that says, give me money.|0.3
+k2|They stop for the show. Then the hat comes out, and people are happy to pay.|0.6
+f0|TikTok tells brands the same thing. Don't make ads, make TikToks. Here's how, in three steps.|0.5
+f1a|Step one. Open with the show, not the logo.|0.25
+f1b|A surprising moment, a funny problem, or something they'll recognize in one second.|0.6
+f2a|Step two. Keep them watching.|0.25
+f2b|Tell a tiny story. The problem, the struggle, then the fix.|0.6
+f3a|Step three. Pass the hat at the end.|0.25
+f3b|One line, one offer. By now, they actually want to hear it.|0.6
+y1|Now people stop, watch to the end, and buy from the brand that made them smile.|0.6
+r1|Open with the show. Tell a tiny story. Pass the hat last.|0.6
+c1|Send this to a business owner whose ads feel like ads.|0.3
