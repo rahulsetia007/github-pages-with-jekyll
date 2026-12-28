@@ -1,0 +1,15 @@
+p1|Google Ads says you got fifty leads this month. Your sales team says they're all junk.|0.3
+p2|If you run Google Ads for leads, this is about you.|0.6
+k1|Smart Bidding learns from whatever you count as a conversion. If that's a form fill, it finds you more form fills.|0.3
+k2|Junk ones included. You're paying Google to find more of the wrong people.|0.6
+f0|Give a dog a treat every time it barks, and it barks at everything. Reward the right thing. Here's how.|0.5
+f1a|Step one. Save the click I D.|0.25
+f1b|Google gives every ad click a G C L I D. Save it in your C R M with the lead, plus their email.|0.6
+f2a|Step two. Send back the good ones.|0.25
+f2b|Create an offline conversion called qualified lead, or converted lead. That's what Google recommends. Then import it from your C R M with Data Manager.|0.6
+f3a|Step three. Make it primary.|0.25
+f3b|Set qualified lead as primary, so it's used for bidding. Set the form fill as secondary. That one's just for reporting.|0.6
+f4|One tip. Google says give it one to two conversion cycles to adapt.|0.6
+y1|Now Google hunts for customers, not form fills. And Google says adding emails to the click I D gave advertisers a median ten percent more conversions, than the click I D alone.|0.6
+r1|Save the click I D. Send back the good ones. Make it primary.|0.6
+c1|Send this to whoever runs your Google Ads.|0.3
