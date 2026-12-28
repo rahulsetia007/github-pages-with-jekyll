@@ -1,0 +1,404 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+
+<style>
+@font-face{font-family:Inter;src:url(fonts/Inter.ttf);font-weight:100 900}
+@font-face{font-family:Mont;src:url(fonts/Montserrat.ttf);font-weight:100 900}
+@font-face{font-family:Mono;src:url(fonts/SpaceMono-Bold.ttf)}
+@font-face{font-family:ISerif;src:url(fonts/InstrumentSerif-Italic.ttf);font-style:normal;font-weight:400}
+:root{
+  --ink:#030403; --ink2:#0A0D0B; --line:rgba(255,255,255,.08);
+  --text:#F5F8F6; --muted:#8A938C; --lime:#22E06F; --violet:#0E7A3C; --deep:#06331A;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--ink)}
+body{font-family:Inter,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:-200px}
+.blob{position:absolute;border-radius:50%;filter:blur(140px);opacity:.42}
+.grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:90px 90px;-webkit-mask-image:radial-gradient(ellipse 70% 55% at 50% 45%,#000 30%,transparent 80%);opacity:.55}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 45%,transparent 55%,rgba(0,0,0,.65) 100%);pointer-events:none}
+.scene{position:absolute;inset:0;will-change:transform,filter,opacity}
+.abs{position:absolute}
+.mono{font-family:Mono,monospace;letter-spacing:.04em}
+#prog{position:absolute;top:118px;left:90px;right:90px;display:flex;gap:12px}
+#prog .seg{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
+#prog .seg i{display:block;height:100%;width:0;background:var(--lime);border-radius:8px;box-shadow:0 0 18px var(--lime)}
+.card{position:absolute;left:90px;width:900px;border-radius:44px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.14);box-shadow:0 40px 120px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(30px);overflow:hidden}
+.pill{display:inline-flex;align-items:center;gap:12px;padding:14px 26px;border-radius:999px;font-weight:700;font-size:30px}
+.title{font-family:Mont;font-weight:900;font-size:128px;line-height:.92;letter-spacing:-.035em}
+.sub{font-size:44px;font-weight:500;color:#C8D0CA;line-height:1.25}
+.sub b{color:var(--lime);font-weight:800}
+.bar{height:22px;border-radius:12px;background:rgba(255,255,255,.14)}
+#cap{position:absolute;left:60px;right:60px;top:1500px;text-align:center;font-family:Mont;font-weight:900;font-size:66px;line-height:1.1;letter-spacing:-.01em;text-transform:uppercase}
+#cap span{display:inline-block;margin:0 10px;text-shadow:0 6px 30px rgba(0,0,0,.7)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:overlay}
+#wipe{position:absolute;left:0;right:0;height:2400px;top:-2400px;background:var(--lime)}
+.ghost{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.16)}
+.tile{display:inline-flex;align-items:center;justify-content:center;flex:none;background:#fff;color:#030403;font-family:Mont;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style></head>
+<body><div id="stage">
+  <div class="bg" id="bg">
+    <div class="blob" id="b1" style="width:900px;height:900px;background:var(--violet)"></div>
+    <div class="blob" id="b2" style="width:800px;height:800px;background:var(--deep)"></div>
+    <div class="blob" id="b3" style="width:600px;height:600px;background:var(--lime);opacity:.18"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div id="scenes"></div>
+  <div id="prog"></div>
+  <div id="cap"></div>
+  <div id="wipe"></div>
+  <div id="flash"></div>
+  <div class="vig"></div>
+</div>
+<script>
+const D = window.__DATA__;
+const $ = (s,el=document)=>el.querySelector(s);
+const $$ = (s,el=document)=>[...el.querySelectorAll(s)];
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const eo=t=>1-Math.pow(1-clamp(t),3);
+const eo5=t=>1-Math.pow(1-clamp(t),5);
+const eio=t=>{t=clamp(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+const back=t=>{t=clamp(t);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const P=(t,a,d)=>clamp((t-a)/d);
+function st(el,o){for(const k in o) el.style[k]=o[k];}
+function pop(el,t,a,d=.45,from=.6){const p=P(t,a,d);st(el,{opacity:clamp(p*3),transform:`scale(${lerp(from,1,back(p))})`});}
+function rise(el,t,a,d=.5,dy=60){const p=eo(P(t,a,d));st(el,{opacity:p,transform:`translateY(${(1-p)*dy}px)`,filter:`blur(${(1-p)*10}px)`});}
+function typed(el,txt,t,a,cps=26){const n=Math.floor(clamp((t-a)*cps,0,txt.length));el.textContent=txt.slice(0,n);return n<txt.length;}
+function mk(html){const d=document.createElement('div');d.innerHTML=html.trim();return d.firstChild;}
+const scenesEl=$('#scenes');
+
+/* ---------- content: teaching shots (house delivery). Each visual stays up and changes state on the spoken words. ---------- */
+const S=D.segs, segBy=Object.fromEntries(S.map(s=>[s.key,s]));
+const W=(seg,re,n=0)=>{const ws=segBy[seg].words.filter(x=>re.test(x.w));return ws[n]?ws[n].s:null;};
+const ST=k=>segBy[k].start;
+const END=D.end;
+let _gid=0;
+const LT=(svg,size,r)=>{const id='g'+(++_gid);return `<span class="tile" style="width:${size}px;height:${size}px;border-radius:${r}px;padding:${Math.round(size*.17)}px;background:#fff">${svg.replace(/igg/g,id)}</span>`;};
+const LOGO_G=`__G__`;
+const DOC=`<svg width="100%" height="100%" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="none" stroke="#030403" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 2v5h5M9 12h7M9 16h7" stroke="#030403" stroke-width="2.2"/></svg>`;
+const TICK=(s=34,c='#030403')=>`<svg width="${s}" height="${s}" viewBox="0 0 26 26"><path d="M4 14l6 6L22 6" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CARD='background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1.5px solid rgba(255,255,255,.16);border-radius:40px';
+
+
+/* ---------- helpers + original illustrations ---------- */
+const CUR=`<svg width="70" height="70" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#030403" stroke-width="1.5"/></svg>`;
+const SEND=s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z" fill="#22E06F" stroke="#030403" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+const MAG=(s,c='#5F6368')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" fill="none" stroke="${c}" stroke-width="2.6"/><path d="M15 15l6 6" stroke="${c}" stroke-width="2.8" stroke-linecap="round"/></svg>`;
+const RED='#E5484D';
+const PERSON=(h,col)=>`<svg width="${h*.7}" height="${h}" viewBox="0 0 70 100"><circle cx="35" cy="22" r="17" fill="${col}" stroke="#030403" stroke-width="2.5"/><path d="M6 99 Q6 46 35 44 Q64 46 64 99z" fill="${col}" stroke="#030403" stroke-width="2.5"/></svg>`;
+$('#prog').innerHTML='<div class="seg"><i></i></div>'.repeat(4);
+const AMB='#F5B940';
+
+/* proof "browser card" holding a real screenshot (2x crop, phone-width reflow, green highlight). Badge sits above the card so narrow cards keep the full URL. */
+const PR={
+  primary:{src:'proof/k_primary.png',w:800,h:210,cw:900,lab:'support.google.com/google-ads/answer/11461796'},
+  misconfig:{src:'proof/k_misconfig.png',w:766,h:262,cw:900,lab:'support.google.com/google-ads/answer/7012522'},
+  gclid:{src:'proof/k_gclid.png',w:800,h:304,cw:860,lab:'support.google.com/google-ads/answer/2998031'},
+  qualified:{src:'proof/k_qualified.png',w:800,h:160,cw:900,lab:'support.google.com/google-ads/answer/11021502'},
+  secondary:{src:'proof/k_secondary.png',w:800,h:354,cw:860,lab:'support.google.com/google-ads/answer/11461796'},
+  cycles:{src:'proof/k_cycles.png',w:800,h:226,cw:900,lab:'support.google.com/google-ads/answer/11461796'},
+  median:{src:'proof/k_median.png',w:800,h:304,cw:860,lab:'support.google.com/google-ads/answer/2998031'},
+};
+const PROOF=(k,cls,top)=>{const p=PR[k];const iw=p.cw-36, ih=Math.round(iw*p.h/p.w); const fs=p.cw>=800?22:p.cw>=640?18:15;
+  return `<div class="abs pf ${cls}" style="left:${(1080-p.cw)/2}px;width:${p.cw}px;top:${top}px;opacity:0">
+  <div class="mono" style="position:absolute;right:6px;top:-46px;font-size:20px;color:#0E7A3C;background:#DDF7E8;padding:6px 14px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.4)">REAL SCREENSHOT</div>
+  <div style="border-radius:26px;background:#fff;box-shadow:0 30px 90px rgba(0,0,0,.6);overflow:hidden">
+  <div style="height:54px;background:#EEF1EF;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid #D8DDD9"><i style="flex:none;width:14px;height:14px;border-radius:50%;background:#E5484D"></i><i style="flex:none;width:14px;height:14px;border-radius:50%;background:#F5B940"></i><i style="flex:none;width:14px;height:14px;border-radius:50%;background:#22C55E"></i>
+  <span class="mono" style="margin-left:8px;font-size:${fs}px;color:#3A403C;white-space:nowrap;letter-spacing:0">${p.lab}</span></div>
+  <div style="padding:14px 18px"><img src="${p.src}" style="display:block;width:${iw}px;height:${ih}px"></div></div></div>`;};
+function stamp(el,T,at,tilt=-1.5,out=null){const p=P(T,at,.32); const b=back(p);
+  let o=clamp(p*4); if(out!==null) o*=1-clamp(P(T,out,.25));
+  st(el,{opacity:o,transform:`scale(${lerp(1.5,1,b)}) rotate(${lerp(tilt*3,tilt,b)}deg)`});}
+const chip=(txt,cls,col='#22E06F')=>`<span class="pill ${cls}" style="padding:16px 28px;font:800 36px Inter;background:${col}22;border:2px solid ${col};opacity:0">${txt}</span>`;
+const SBAR=(cls,top)=>`<div class="abs ${cls}" style="left:90px;right:90px;top:${top}px;height:104px;border-radius:60px;background:#fff;display:flex;align-items:center;gap:20px;padding:0 36px;box-shadow:0 20px 60px rgba(0,0,0,.5)">${MAG(46)}<span class="sq" style="font:500 40px Inter;color:#202124;white-space:nowrap"></span><span class="sc" style="width:3px;height:46px;background:#1A73E8"></span></div>`;
+function typeBar(el,T,txt,a,cps=26){const n=Math.floor(clamp((T-a)*cps,0,txt.length)); $('.sq',el).textContent=txt.slice(0,n); $('.sc',el).style.opacity=(Math.floor(T*4)%2)?1:.15;}
+const TOG=(cls,on=true)=>`<span class="tg ${cls}" style="flex:none;position:relative;display:inline-block;width:120px;height:62px;border-radius:40px;background:${on?'#22E06F':'#3A403C'}"><i style="position:absolute;top:7px;left:${on?65:7}px;width:48px;height:48px;border-radius:50%;background:#fff"></i></span>`;
+function setTog(el,on){el.style.background=on?'#22E06F':'#3A403C'; el.firstChild.style.left=(on?65:7)+'px';}
+function slideTog(el,p){el.firstChild.style.left=lerp(7,65,p)+'px'; el.style.background=p>.5?'#22E06F':'#3A403C';}
+
+/* ---------- headline: the spoken words, each blurs in when it is said ---------- */
+const g=(txt,at,lime)=>`<span class="h-w" data-at="${at}" style="display:inline-block;${lime?'color:var(--lime)':''}">${txt}</span>`;
+const L=t=>`<b style="color:var(--lime)">${t}</b>`;
+const HL=[
+  {a:0, lead:'for google ads lead gen', size:92, big:g('GOOGLE IS FINDING',0)+'<br>'+g('YOU',0)+' '+g('JUNK LEADS',0,1)},
+  {a:ST('p2')-.12, lead:'running google ads for leads?', size:124, big:g('THIS IS',ST('p2'))+'<br>'+g('YOU.',W('p2',/^you/,1),1)},
+  {a:ST('k1')-.12, lead:'how smart bidding learns', size:96, big:g('IT LEARNS FROM',ST('k1'))+'<br>'+g('WHAT YOU COUNT.',W('k1',/^count/),1), sub:g('form fill = '+L('conversion'),W('k1',/^form/))},
+  {a:ST('k2')-.12, lead:'the cost', size:112, big:g('JUNK ONES',W('k2',/^Junk/))+'<br>'+g('INCLUDED.',W('k2',/^included/),1), sub:g('paying for the '+L('wrong people'),W('k2',/^wrong/))},
+  {a:ST('f0')-.12, lead:'think of it as', size:92, big:g('TREAT EVERY BARK,',ST('f0'))+'<br>'+g('GET MORE BARKING.',W('f0',/^barks/,1),1)},
+  {a:W('f0',/^Reward/)-.12, lead:'instead', size:100, big:g('REWARD THE',W('f0',/^Reward/))+'<br>'+g('RIGHT THING.',W('f0',/^right/),1)},
+  {a:ST('f1a')-.12, lead:'step one', size:116, big:g('SAVE THE',ST('f1a'))+'<br>'+g('CLICK ID.',W('f1a',/^click/),1), sub:g('GCLID + '+L('email')+' in your CRM',W('f1b',/^email/))},
+  {a:ST('f2a')-.12, lead:'step two', size:100, big:g('SEND BACK THE',ST('f2a'))+'<br>'+g('GOOD ONES.',W('f2a',/^good/),1), sub:g(L('qualified lead')+' via Data Manager',W('f2b',/^qualified/))},
+  {a:ST('f3a')-.12, lead:'step three', size:120, big:g('MAKE IT',ST('f3a'))+'<br>'+g('PRIMARY.',W('f3a',/^primary/),1), sub:g('form fill → '+L('secondary'),W('f3b',/^secondary/))},
+  {a:ST('f4')-.12, lead:'one tip', size:112, big:g('GIVE IT 1–2',ST('f4'))+'<br>'+g('CYCLES.',W('f4',/^cycles/),1), sub:g('conversion cycles to '+L('adapt'),W('f4',/^adapt/))},
+  {a:ST('y1')-.12, lead:'rewarding the right thing', size:96, big:g('CUSTOMERS,',ST('y1'))+'<br>'+g('NOT FORM FILLS.',W('y1',/^not/),1)},
+  {a:ST('r1')-.12, lead:'recap · save this', size:66, big:g('SAVE THE CLICK ID.',W('r1',/^Save/))+'<br>'+g('SEND BACK THE GOOD ONES.',W('r1',/^Send/))+'<br>'+g('MAKE IT PRIMARY.',W('r1',/^Make/),1)},
+  {a:ST('c1')-.12, cta:true},
+];
+const hlEls=HL.map(h=>{const e=mk(`<div class="scene">${h.cta?'':`<div class="abs" style="top:200px;left:30px;right:30px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+  ${h.lead?`<div class="h-l mono" style="font-size:38px;color:#AEB7B0;text-transform:lowercase">${h.lead}</div>`:''}
+  <div class="h-b" style="font:900 ${h.size||118}px/.95 Mont;letter-spacing:-.035em;text-transform:uppercase;white-space:nowrap">${h.big}</div>
+  ${h.sub?`<div class="h-s" style="font:700 44px Inter;color:#C8D0CA">${h.sub}</div>`:''}</div>`}</div>`);scenesEl.appendChild(e);return e;});
+
+const TAG=(txt,col)=>`<span style="display:inline-block;padding:8px 18px;border-radius:999px;font:800 26px Inter;background:${col}22;border:2px solid ${col};color:#fff;white-space:nowrap">${txt}</span>`;
+
+/* ---------- V1 (pain): dashboard says 50 conversions; the CRM says junk ---------- */
+const LEADS=[['Lead #1041','Junk'],['Lead #1042','Wrong number'],['Lead #1043','Spam'],['Lead #1044','Junk']];
+const vPain=mk(`<div class="scene">
+  <div class="abs db" style="left:90px;right:90px;top:640px;padding:28px 34px;${CARD}">
+    <div class="mono" style="font-size:22px;color:#AEB7B0;display:flex;justify-content:space-between"><span>GOOGLE ADS · THIS MONTH</span><span>EXAMPLE</span></div>
+    <div style="margin-top:12px;display:flex;align-items:flex-end;justify-content:space-between">
+      <div><div style="font:700 32px Inter;color:#C8D0CA">Conversions</div><div class="cv" style="font:900 120px/1 Mont">0</div></div>
+      <div class="up pill" style="margin-bottom:14px;padding:12px 24px;font:900 34px Mont;background:rgba(34,224,111,.15);border:2px solid #22E06F;color:var(--lime);opacity:0">▲ LEADS</div></div></div>
+  <div class="abs crm" style="left:90px;right:90px;top:940px;padding:24px 30px;${CARD};opacity:0">
+    <div class="mono" style="font-size:22px;color:#AEB7B0;display:flex;justify-content:space-between"><span>YOUR CRM · LEADS</span><span>EXAMPLE</span></div>
+    ${LEADS.map(([n,t])=>`<div class="lr" style="margin-top:12px;height:80px;padding:0 20px;border-radius:18px;border:2px solid transparent;background:rgba(255,255,255,.06);display:flex;justify-content:space-between;align-items:center">
+      <span style="font:700 32px Inter">${n}</span><span class="lt" style="position:relative"><span class="t0" style="font:700 26px Inter;color:#8A938C">New</span><span class="t1" style="position:absolute;right:0;top:50%;transform:translateY(-50%);opacity:0">${TAG(t,RED)}</span></span></div>`).join('')}</div>
+</div>`);
+scenesEl.appendChild(vPain);
+function rPain(T,el){
+  const fi=W('p1',/^fifty/)-.05; $('.cv',el).textContent='50'; $('.cv',el).style.color='var(--lime)';
+  const pu=P(T,fi,.4); $('.cv',el).style.transform=`scale(${1+Math.sin(pu*Math.PI)*.15})`; $('.cv',el).style.transformOrigin='left bottom';
+  $('.up',el).style.opacity=1;
+  const sa=W('p1',/^sales/)-.2; rise($('.crm',el),T,sa,.4,40); if(T<sa) $('.crm',el).style.opacity=0;
+  const ju=W('p1',/^says/,1)-.05;
+  $$('.lr',el).forEach((r,i)=>{const at=ju+i*.16; const on=T>at; $('.t0',r).style.opacity=on?0:1; pop($('.t1',r),T,at,.3,.5); if(!on) $('.t1',r).style.opacity=0; r.style.borderColor=on?RED:'transparent'; r.style.background=on?'rgba(229,72,77,.12)':'rgba(255,255,255,.06)';});
+  const jk=W('p1',/^junk/); if(T>jk){$('.cv',el).style.color=Math.floor(T*4)%2?'#FF8A8D':'#F5F8F6';}}
+
+/* ---------- V2 (poke 1): what you count → conversion → Smart Bidding finds more of it ---------- */
+const NODE=(cls,lab,txt)=>`<div class="${cls}" style="flex:1;padding:22px 16px;border-radius:28px;${CARD};text-align:center;opacity:0"><div class="mono" style="font-size:18px;color:#AEB7B0">${lab}</div><div class="nt" style="margin-top:10px;font:900 34px/1.1 Mont">${txt}</div></div>`;
+const ARR=cls=>`<div class="${cls}" style="flex:none;align-self:center;font:900 48px Mont;color:var(--lime);opacity:0">→</div>`;
+const vOn=mk(`<div class="scene">
+  <div class="abs" style="left:60px;right:60px;top:640px;display:flex;gap:12px">${NODE('n1','YOU COUNT','What you<br>count')}${ARR('a1')}${NODE('n2','GOOGLE SEES','Conversion')}${ARR('a2')}${NODE('n3','SMART BIDDING','Finds more<br>form fills')}</div>
+  <div class="abs" style="left:60px;right:60px;top:860px;display:flex;justify-content:center;gap:12px">${[0,1,2,3,4].map(i=>`<div class="ff" style="width:110px;height:40px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);font:800 20px Inter;display:flex;align-items:center;justify-content:center;opacity:0">form fill</div>`).join('')}</div>
+  ${PROOF('primary','pp',960)}
+</div>`);
+scenesEl.appendChild(vOn);
+function rOn(T,el){
+  const co=W('k1',/^count/)-.1, cv=W('k1',/^conversion/)-.1, fo=W('k1',/^form/)-.1, fd=W('k1',/^finds/)-.1, mo=W('k1',/^more/)-.05;
+  pop($('.n1',el),T,co,.35,.6); if(T<co) $('.n1',el).style.opacity=0;
+  pop($('.a1',el),T,cv-.15,.3,.5); if(T<cv-.15) $('.a1',el).style.opacity=0;
+  pop($('.n2',el),T,cv,.35,.6); if(T<cv) $('.n2',el).style.opacity=0;
+  $('.n1 .nt',el).innerHTML=T>fo?'<span style="color:#F5B940">Form fill</span>':'What you<br>count';
+  pop($('.a2',el),T,fd-.15,.3,.5); if(T<fd-.15) $('.a2',el).style.opacity=0;
+  pop($('.n3',el),T,fd,.35,.6); if(T<fd) $('.n3',el).style.opacity=0;
+  $$('.ff',el).forEach((f,i)=>{const at=mo+i*.1; pop(f,T,at,.3,.4); if(T<at) f.style.opacity=0;});
+  stamp($('.pp',el),T,cv+.15,-1.5);}
+
+/* ---------- V3 (poke 2): junk leads pile up, budget drains to the wrong people ---------- */
+const vSpend=mk(`<div class="scene">
+  <div class="abs" style="left:60px;right:60px;top:640px;display:flex;justify-content:center;flex-wrap:wrap;gap:12px">${['Junk','Spam','Wrong number','Junk','Fake email'].map(x=>`<span class="jk" style="opacity:0">${TAG(x,RED)}</span>`).join('')}</div>
+  <div class="abs bm" style="left:90px;right:90px;top:740px;padding:22px 30px;${CARD};opacity:0">
+    <div class="mono" style="font-size:22px;color:#AEB7B0;display:flex;justify-content:space-between"><span>AD BUDGET · EXAMPLE</span><span class="bp">100%</span></div>
+    <div style="margin-top:14px;height:30px;border-radius:16px;background:rgba(255,255,255,.12);overflow:hidden"><i class="bf" style="display:block;height:100%;width:100%;background:var(--lime);border-radius:16px"></i></div></div>
+  ${PROOF('misconfig','pm',940)}
+</div>`);
+scenesEl.appendChild(vSpend);
+function rSpend(T,el){const ju=W('k2',/^Junk/)-.1, pa=W('k2',/^paying/)-.1, inc=W('k2',/^included/);
+  $$('.jk',el).forEach((j,i)=>{const at=ju+i*.12; pop(j,T,at,.3,.4); if(T<at) j.style.opacity=0; else j.style.transform+=` translateY(${Math.sin(T*3+i)*4}px)`;});
+  rise($('.bm',el),T,ju+.3,.35,30); if(T<ju+.3) $('.bm',el).style.opacity=0;
+  const d=eio(P(T,pa,1.8)); const w=lerp(100,22,d); $('.bf',el).style.width=w+'%'; $('.bf',el).style.background=w<50?RED:'var(--lime)'; $('.bp',el).textContent=Math.round(w)+'%';
+  stamp($('.pm',el),T,inc+.1,1.5);}
+
+/* ---------- V4 (metaphor): treat every bark, get barking at everything; reward the right thing ---------- */
+const DOG=`<svg width="330" height="260" viewBox="0 0 330 260">
+  <path d="M70 140 Q30 120 40 80" stroke="#030403" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M70 140 Q30 120 40 80" stroke="#F5B940" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <rect x="90" y="175" width="24" height="70" rx="10" fill="#F5B940" stroke="#030403" stroke-width="3"/><rect x="200" y="175" width="24" height="70" rx="10" fill="#F5B940" stroke="#030403" stroke-width="3"/>
+  <ellipse cx="160" cy="160" rx="100" ry="50" fill="#F5B940" stroke="#030403" stroke-width="3"/>
+  <circle cx="250" cy="100" r="48" fill="#F5B940" stroke="#030403" stroke-width="3"/>
+  <path d="M222 66 Q205 100 222 128 Q236 100 232 66z" fill="#B5832A" stroke="#030403" stroke-width="3"/>
+  <ellipse cx="292" cy="114" rx="28" ry="20" fill="#F5D58A" stroke="#030403" stroke-width="3"/>
+  <circle cx="314" cy="106" r="8" fill="#030403"/><circle cx="262" cy="88" r="6" fill="#030403"/>
+  <path class="mouth" d="M276 128 Q296 150 316 126" fill="#030403" stroke="#030403" stroke-width="3"/></svg>`;
+const BONE=`<svg width="90" height="44" viewBox="0 0 90 44"><path d="M18 12 a10 10 0 1 1 6 -8 h42 a10 10 0 1 1 6 8 a10 10 0 1 1 -6 28 h-42 a10 10 0 1 1 -6 -28z" fill="#F5F8F6" stroke="#030403" stroke-width="3"/></svg>`;
+const BARKS=[[360,60],[520,120],[420,330],[600,260],[700,60],[250,20]];
+const vWait=mk(`<div class="scene">
+  <div class="abs wc" style="left:70px;right:70px;top:640px;height:560px;${CARD};overflow:hidden">
+    <div class="mono" style="position:absolute;left:34px;top:28px;font-size:22px;color:#AEB7B0">TRAINING</div>
+    <div style="position:absolute;left:0;right:0;top:500px;height:2px;background:rgba(255,255,255,.14)"></div>
+    <div class="dg" style="position:absolute;left:40px;top:245px">${DOG}</div>
+    <div class="bn abs" style="left:380px;top:300px;opacity:0">${BONE}</div>
+    ${BARKS.map(([x,y],i)=>`<div class="bk abs pill" style="left:${x}px;top:${y+60}px;padding:10px 20px;font:900 30px Mont;background:rgba(229,72,77,.2);border:2px solid ${RED};color:#fff;opacity:0">WOOF!</div>`).join('')}
+    <div class="ok abs" style="left:520px;top:150px;width:360px;padding:22px;border-radius:26px;border:3px solid #22E06F;background:rgba(34,224,111,.12);text-align:center;opacity:0">
+      <div class="mono" style="font-size:20px;color:var(--lime)">TREAT ONLY FOR</div><div style="margin-top:8px;font:900 46px Mont">SIT ✓</div></div>
+    <div class="tk abs" style="left:300px;top:150px;width:90px;height:90px;border-radius:50%;background:#22E06F;display:flex;align-items:center;justify-content:center;opacity:0">${TICK(52)}</div>
+  </div>
+  <div class="abs" style="left:70px;right:70px;top:1240px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">${['Save the click ID','Send back good ones','Make it primary'].map((x,i)=>`<div class="sp" style="text-align:center;padding:20px 10px;border-radius:24px;${CARD};font:900 30px/1.1 Mont;opacity:0"><span class="mono" style="display:block;font-size:20px;color:var(--lime)">STEP ${i+1}</span>${x}</div>`).join('')}</div>
+</div>`);
+scenesEl.appendChild(vWait);
+function rWait(T,el,a){rise($('.wc',el),T,a,.4,40);
+  const tr=W('f0',/^treat/)-.15, b1=W('f0',/^barks/)-.05, b2=W('f0',/^barks/,1)-.1, ev=W('f0',/^everything/), rw=W('f0',/^Reward/)-.1, ri=W('f0',/^right/)-.1, hb=W('f0',/^Here/);
+  const bn=$('.bn',el);
+  if(T<rw){const p=eo(P(T,tr,.4)); bn.style.opacity=T>tr?1:0; bn.style.transform=`translate(${lerp(300,0,p)}px,${lerp(-200,0,p)}px) rotate(${lerp(90,0,p)}deg)`; if(T>b1+.3) bn.style.opacity=1-clamp(P(T,b1+.3,.2));}
+  else {const p=eo(P(T,ri,.5)); bn.style.opacity=T>ri?1:0; bn.style.transform=`translate(${lerp(300,0,p)}px,${lerp(-160,0,p)}px)`;}
+  const barking=T>b1&&T<rw; $('.mouth',el).setAttribute('d',barking&&Math.floor(T*6)%2?'M276 124 Q300 170 320 120':'M276 128 Q296 150 316 126');
+  $('.dg',el).style.transform=`translateY(${barking?-Math.abs(Math.sin(T*12))*10:0}px)`;
+  $$('.bk',el).forEach((b,i)=>{const at=i<1?b1:b2+(i-1)*.14; const on=T>at&&T<rw; pop(b,T,at,.25,.5); if(!on) b.style.opacity=T>=rw?1-clamp(P(T,rw,.2)):0;});
+  pop($('.ok',el),T,rw,.4,.6); if(T<rw) $('.ok',el).style.opacity=0;
+  pop($('.tk',el),T,ri+.35,.35,.4); if(T<ri+.35) $('.tk',el).style.opacity=0;
+  $$('.sp',el).forEach((s,i)=>{const at=hb-.05+i*.18; pop(s,T,at,.35,.6); if(T<at) s.style.opacity=0;});}
+
+/* ---------- V5: the steps (save the click ID / send back the good ones / make it primary / cycles tip) ---------- */
+const URL_='example-roofing.com/quote?';
+const CRMG='display:grid;grid-template-columns:230px 1fr 1fr;align-items:center;gap:10px';
+const QROWS=[['Lead #1051','Qualified',1],['Lead #1052','Junk',0],['Lead #1053','Converted',1]];
+const ACT=[['Qualified lead','Secondary','Primary','used for bidding',1],['Form submit','Primary','Secondary','reporting only',0]];
+const vStep=mk(`<div class="scene">
+  <div class="c1">
+    <div class="abs ub" style="left:70px;right:70px;top:640px;height:96px;border-radius:50px;background:#fff;display:flex;align-items:center;gap:14px;padding:0 30px;box-shadow:0 20px 60px rgba(0,0,0,.5);opacity:0">
+      <span style="flex:none;width:22px;height:22px;border-radius:50%;border:3px solid #5F6368"></span>
+      <span style="font:500 32px Inter;color:#202124;white-space:nowrap"><span class="u0"></span><b class="gc" style="font-weight:800;border-radius:8px;padding:2px 6px"></b></span></div>
+    <div class="abs mono ul" style="left:90px;top:748px;font-size:20px;color:#8A938C;opacity:0">AFTER AN AD CLICK · EXAMPLE URL</div>
+    <div class="abs cr" style="left:70px;right:70px;top:800px;padding:22px 28px;${CARD};opacity:0">
+      <div class="mono" style="font-size:20px;color:#8A938C;${CRMG}"><span>LEAD</span><span>EMAIL</span><span>GCLID</span></div>
+      <div style="margin-top:12px;height:84px;padding:0 4px;border-radius:18px;background:rgba(255,255,255,.06);${CRMG}">
+        <span style="font:800 30px Inter;padding-left:14px">Lead #1051</span><span class="em" style="font:700 28px Inter;color:var(--lime);opacity:0">j•••@mail.com</span><span class="gv" style="font:700 28px Mono;color:var(--lime);opacity:0">Cj0KCQ…</span></div></div>
+    ${PROOF('gclid','pg',1010)}</div>
+  <div class="c2">
+    <div class="abs qr" style="left:70px;right:70px;top:640px;padding:22px 28px;${CARD};opacity:0">
+      <div class="mono" style="font-size:22px;color:#AEB7B0;display:flex;justify-content:space-between"><span>YOUR CRM · EXAMPLE</span><span class="sent" style="color:var(--lime);opacity:0">SENT TO GOOGLE ↓</span></div>
+      ${QROWS.map(([n,s,ok])=>`<div class="q" data-ok="${ok}" style="margin-top:10px;height:72px;padding:0 20px;border-radius:16px;border:2px solid transparent;background:rgba(255,255,255,.06);display:flex;justify-content:space-between;align-items:center">
+        <span style="font:700 30px Inter">${n}</span><span style="display:flex;align-items:center;gap:14px"><span class="qa" style="font:900 34px Mont;color:var(--lime);opacity:0">↓</span>${TAG(s,ok?'#22E06F':RED)}</span></div>`).join('')}</div>
+    <div class="abs oc" style="left:70px;right:70px;top:965px;padding:20px 28px;border-radius:30px;border:2px solid #22E06F;background:rgba(34,224,111,.10);opacity:0">
+      <div class="mono" style="font-size:20px;color:#AEB7B0;display:flex;justify-content:space-between"><span>OFFLINE CONVERSION · EXAMPLE</span><span class="dm" style="opacity:0;color:#030403;background:#fff;padding:2px 12px;border-radius:999px">DATA MANAGER IMPORT</span></div>
+      <div style="margin-top:8px;font:900 44px Mont"><span class="on"></span><span class="ocur" style="display:inline-block;width:4px;height:40px;background:var(--lime);margin-left:4px;vertical-align:-4px"></span></div></div>
+    ${PROOF('qualified','pq',1150)}</div>
+  <div class="c3">
+    <div class="abs at" style="left:70px;right:70px;top:640px;padding:24px 28px;${CARD};opacity:0">
+      <div class="mono" style="font-size:22px;color:#AEB7B0;display:flex;justify-content:space-between"><span>CONVERSION ACTIONS · EXAMPLE</span><span>OPTIMIZATION</span></div>
+      ${ACT.map(([n,a,b,why])=>`<div class="ac" style="margin-top:12px;height:100px;padding:0 20px;border-radius:18px;border:2px solid transparent;background:rgba(255,255,255,.06);display:flex;justify-content:space-between;align-items:center">
+        <span style="font:800 32px Inter">${n}</span><span style="text-align:right"><span class="av" data-a="${a}" data-b="${b}" style="display:inline-block;padding:8px 18px;border-radius:999px;font:800 28px Inter;border:2px solid rgba(255,255,255,.3)">${a}</span><span class="aw mono" style="display:block;margin-top:4px;font-size:18px;color:#AEB7B0;opacity:0">${why}</span></span></div>`).join('')}</div>
+    ${PROOF('secondary','px',985)}</div>
+  <div class="c4">
+    <div class="abs cy" style="left:70px;right:70px;top:640px;padding:24px 28px;${CARD};opacity:0">
+      <div class="mono" style="font-size:22px;color:#AEB7B0;display:flex;justify-content:space-between"><span>SMART BIDDING · ADAPTING</span><span class="ad" style="color:var(--lime);opacity:0">✓ ADAPTED</span></div>
+      <div style="margin-top:16px;display:flex;justify-content:center;gap:90px">${[1,2].map(i=>`<div class="cyc" style="text-align:center"><svg width="130" height="130" viewBox="0 0 130 130"><circle cx="65" cy="65" r="52" stroke="rgba(255,255,255,.14)" stroke-width="12" fill="none"/><circle class="arc" cx="65" cy="65" r="52" stroke="#22E06F" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="327" transform="rotate(-90 65 65)"/><path class="ah" d="M65 4 l14 9 -14 9z" fill="#22E06F" opacity="0"/></svg><div class="mono" style="margin-top:6px;font-size:22px;color:#AEB7B0">CYCLE ${i}</div></div>`).join('')}</div></div>
+    ${PROOF('cycles','pc',960)}</div>
+</div>`);
+scenesEl.appendChild(vStep);
+function rStep(T,el){const s2=A('f2a'), s3=A('f3a'), s4=A('f4');
+  const c=T<s2?1:T<s3?2:T<s4?3:4; ['.c1','.c2','.c3','.c4'].forEach((k,i)=>$(k,el).style.display=c===i+1?'block':'none');
+  if(c===1){const ck=W('f1b',/^click/)-.3, gg=W('f1b',/^G$/)-.05, sv=W('f1b',/^Save/)-.1, cr=W('f1b',/^C$/,1)-.1, em=W('f1b',/^email/)-.1;
+    rise($('.ub',el),T,A('f1a')+.1,.4,40); rise($('.ul',el),T,A('f1a')+.3,.4,20);
+    typed($('.u0',el),URL_,T,ck,40); const gt='gclid=Cj0KCQ…'; typed($('.gc',el),gt,T,ck+URL_.length/40,30);
+    const hi=T>gg; $('.gc',el).style.background=hi?'#22E06F66':'transparent';
+    rise($('.cr',el),T,sv,.4,30); if(T<sv) $('.cr',el).style.opacity=0;
+    pop($('.gv',el),T,cr,.35,.5); if(T<cr) $('.gv',el).style.opacity=0;
+    pop($('.em',el),T,em,.35,.5); if(T<em) $('.em',el).style.opacity=0;
+    stamp($('.pg',el),T,W('f1b',/^click/)-.1,-1.5);}
+  if(c===2){rise($('.qr',el),T,A('f2a')+.1,.4,40);
+    const cr=W('f2b',/^Create/)-.1, ca=W('f2b',/^called/), qu=W('f2b',/^qualified/)-.1, cv=W('f2b',/^converted/)-.1, th=W('f2b',/^That's/)-.1, im=W('f2b',/^import/)-.1, da=W('f2b',/^Data/)-.1;
+    rise($('.oc',el),T,cr,.4,30); if(T<cr) $('.oc',el).style.opacity=0;
+    typed($('.on',el),'Qualified lead',T,ca,22); $('.ocur',el).style.opacity=(Math.floor(T*4)%2)?1:.15;
+    $$('.q',el).forEach((r,i)=>{const ok=+r.dataset.ok; const at=i===0?qu:i===2?cv:qu+.3; const on=T>at; r.style.borderColor=on?(ok?'#22E06F':RED):'transparent'; r.style.background=on?(ok?'rgba(34,224,111,.12)':'rgba(229,72,77,.10)'):'rgba(255,255,255,.06)'; r.style.opacity=(!ok&&T>im)?.45:1;
+      const qa=$('.qa',r); if(ok){qa.style.opacity=T>im?1:0; qa.style.transform=`translateY(${T>im?Math.sin(T*6)*6:0}px)`;}});
+    $('.sent',el).style.opacity=clamp(P(T,im,.25));
+    pop($('.dm',el),T,da,.35,.6); if(T<da) $('.dm',el).style.opacity=0;
+    stamp($('.pq',el),T,th,1.5);}
+  if(c===3){rise($('.at',el),T,A('f3a')+.1,.4,40);
+    const pr=W('f3b',/^primary/)-.1, se=W('f3b',/^secondary/)-.1, re=W('f3b',/^reporting/)-.1;
+    $$('.ac',el).forEach((r,i)=>{const at=i?se:pr; const on=T>at; const v=$('.av',r), w=$('.aw',r);
+      v.textContent=on?v.dataset.b:v.dataset.a; const prim=v.textContent==='Primary';
+      v.style.background=prim?'#22E06F':'rgba(255,255,255,.08)'; v.style.color=prim?'#030403':'#fff'; v.style.borderColor=prim?'#22E06F':'rgba(255,255,255,.3)';
+      if(on){const p=P(T,at,.3); v.style.transform=`scale(${lerp(1.3,1,back(p))})`;} else v.style.transform='none';
+      w.style.opacity=on?clamp(P(T,at+.1,.25)):0; r.style.borderColor=on?(i?'rgba(255,255,255,.4)':'#22E06F'):'transparent';});
+    stamp($('.px',el),T,W('f3b',/^Set/,1)-.1,-1);}
+  if(c===4){rise($('.cy',el),T,A('f4')+.1,.4,40);
+    const on1=W('f4',/^one/)-.05, tw=W('f4',/^two/)-.05, ad=W('f4',/^adapt/)-.1;
+    $$('.cyc',el).forEach((cc,i)=>{const at=i?tw+.35:on1; const p=eio(P(T,at,.8)); $('.arc',cc).setAttribute('stroke-dashoffset',327*(1-p)); $('.ah',cc).setAttribute('opacity',p>.98?1:0);
+      cc.querySelector('svg').style.transform=`rotate(${p*360}deg)`;});
+    $('.ad',el).style.opacity=clamp(P(T,ad,.25));
+    stamp($('.pc',el),T,W('f4',/^Google/)-.1,-1.5);}}
+
+/* ---------- V6 (payoff): example lead list turns qualified, then Google's own +10% ---------- */
+const PL=['Lead #1061','Lead #1062','Lead #1063','Lead #1064'];
+const vPay=mk(`<div class="scene">
+  <div class="abs pl" style="left:90px;right:90px;top:640px;padding:22px 30px;${CARD};opacity:0">
+    <div class="mono" style="font-size:22px;color:#AEB7B0;display:flex;justify-content:space-between"><span>YOUR CRM · LEADS</span><span>EXAMPLE</span></div>
+    ${PL.map((n,i)=>`<div class="pr" style="margin-top:8px;height:62px;padding:0 20px;border-radius:16px;border:2px solid transparent;background:rgba(255,255,255,.06);display:flex;justify-content:space-between;align-items:center">
+      <span style="font:700 30px Inter">${n}</span><span class="pt" style="position:relative"><span class="p0">${TAG(i===3?'Junk':'Junk',RED)}</span><span class="p1" style="position:absolute;right:0;top:0;opacity:0">${TAG(i===3?'Junk':'Qualified',i===3?RED:'#22E06F')}</span></span></div>`).join('')}</div>
+  <div class="abs big" style="left:0;right:0;top:650px;text-align:center;opacity:0"><div style="font:900 180px/1 Mont;color:var(--lime);letter-spacing:-.04em">+10%</div><div class="mono" style="margin-top:10px;font-size:30px;color:#D8E0DA">MEDIAN · GOOGLE ADS HELP</div></div>
+  ${PROOF('median','pmd',1045)}
+</div>`);
+scenesEl.appendChild(vPay);
+function rPay(T,el,a){rise($('.pl',el),T,a+.15,.4,40);
+  const cu=W('y1',/^customers/)-.1, me=W('y1',/^median/)-.1, ga=W('y1',/^gave/)-.1;
+  $$('.pr',el).forEach((r,i)=>{const at=cu+i*.15; const on=T>at; const ok=i<3; $('.p0',r).style.opacity=on&&ok?0:1; $('.p1',r).style.opacity=on&&ok?1:0; r.style.borderColor=on&&ok?'#22E06F':'transparent'; r.style.background=on&&ok?'rgba(34,224,111,.12)':'rgba(255,255,255,.06)';});
+  stamp($('.pmd',el),T,ga,-1.5);
+  if(T>me){const p=eo(P(T,me,.3)); $('.pl',el).style.opacity=1-p; $('.pl',el).style.filter=`blur(${p*8}px)`;}
+  pop($('.big',el),T,me,.45,.5); if(T<me) $('.big',el).style.opacity=0;}
+
+/* ---------- V7: recap ---------- */
+const RC=[['Save the click ID: GCLID + email',/^Save/,0,0],['Send back the good ones: qualified lead via Data Manager',/^Send/,0,0],['Make it primary: form fill → secondary',/^Make/,0,0],['Give it 1–2 conversion cycles',/^primary/,0,.45]];
+const vRec=mk(`<div class="scene"><div class="abs" style="left:70px;right:70px;top:640px;display:flex;flex-direction:column;gap:20px">${RC.map(([x])=>`<div class="rr" style="display:flex;align-items:center;gap:22px;padding:26px;border-radius:26px;border:2px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06)"><span class="rb" style="flex:none;width:60px;height:60px;border-radius:16px;border:4px solid #8A938C;display:flex;align-items:center;justify-content:center"></span><span style="font:800 36px/1.2 Inter">${x}</span></div>`).join('')}</div></div>`);
+scenesEl.appendChild(vRec);
+function rRec(T,el,a){$$('.rr',el).forEach((r,i)=>{rise(r,T,a+.1+i*.1,.35,30); const on=T>=W('r1',RC[i][1],RC[i][2])-.05+RC[i][3]; const b=$('.rb',r);
+  b.style.borderColor=on?'#22E06F':'#8A938C'; b.style.background=on?'#22E06F':'transparent'; b.innerHTML=on?TICK(36):''; r.style.borderColor=on?'rgba(34,224,111,.6)':'rgba(255,255,255,.16)';});}
+
+/* ---------- V8: CTA ---------- */
+const ANG=['GCLID + email','Qualified lead','Primary vs secondary',"Google's own words"];
+const vCta=mk(`<div class="scene">
+  <div class="abs c-t" style="top:290px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:16px"><span>${SEND(48)}</span><span class="mono" style="font-size:32px;color:var(--lime)">SEND THIS TO WHOEVER</span></div>
+  <div class="abs c-w" style="top:360px;left:0;right:0;text-align:center;font-family:ISerif;font-size:56px;color:#D8E0DA">runs your Google Ads</div>
+  <div class="abs" style="left:90px;right:90px;top:480px;display:grid;grid-template-columns:1fr 1fr;gap:18px">${ANG.map((a,i)=>`<div class="c-g ghost" style="border-radius:28px;padding:18px 20px;display:flex;align-items:center;gap:16px"><span class="tile" style="width:56px;height:56px;border-radius:16px;font:700 22px Mono">${String(i+1).padStart(2,'0')}</span><span style="font:800 30px Inter">${a}</span></div>`).join('')}</div>
+  <div class="abs c-f" style="top:900px;left:0;right:0;text-align:center;font:900 100px Mont;letter-spacing:-.03em">Follow for more</div>
+  <div class="abs c-s" style="top:1030px;left:0;right:0;text-align:center;font-family:ISerif;font-size:76px;color:#D8E0DA">ads, explained with proof</div>
+  <div class="abs c-b pill" style="top:1180px;left:0;right:0;margin:0 auto;width:fit-content;padding:24px 70px;font-size:44px;font-weight:900;background:var(--lime);color:#030403">Follow</div>
+  <div class="abs c-h mono" style="top:1300px;left:0;right:0;text-align:center;font-size:30px;color:#AEB7B0">@tech_blogcorner</div>
+  <div class="abs c-m" style="left:640px;top:1300px;opacity:0">${CUR}</div></div>`);
+scenesEl.appendChild(vCta);
+function rCta(t,el){rise($('.c-t',el),t,0,.3,20); rise($('.c-w',el),t,.15,.3,20); $$('.c-g',el).forEach((g2,i)=>pop(g2,t,.25+i*.08,.35,.6));
+  rise($('.c-f',el),t,.6,.4,30); rise($('.c-s',el),t,.8,.4,30); pop($('.c-b',el),t,1.0,.4,.6); rise($('.c-h',el),t,1.1,.4,20);
+  const tap=1.9; const m=$('.c-m',el); m.style.opacity=clamp(P(t,1.2,.2)); m.style.transform=`translate(${(1-eo(P(t,1.2,.6)))*200}px,${(1-eo(P(t,1.2,.6)))*160-100}px) scale(${t>tap&&t<tap+.15?.85:1})`;
+  const b=$('.c-b',el); if(t>=tap){b.innerHTML='Following ✓'; b.style.background='rgba(255,255,255,.12)'; b.style.color='#fff'; b.style.border='2px solid rgba(255,255,255,.3)';} else {b.innerHTML='Follow'; b.style.background='var(--lime)'; b.style.color='#030403'; b.style.border='none';}}
+
+function A(k){return ST(k)-.12;}
+const VL=[
+  {el:vPain,a:0,b:A('k1'),r:(t,el)=>rPain(t,el)},
+  {el:vOn,a:A('k1'),b:A('k2'),r:(t,el)=>rOn(t+A('k1'),el)},
+  {el:vSpend,a:A('k2'),b:A('f0'),r:(t,el)=>rSpend(t+A('k2'),el)},
+  {el:vWait,a:A('f0'),b:A('f1a'),r:(t,el)=>rWait(t+A('f0'),el,A('f0'))},
+  {el:vStep,a:A('f1a'),b:A('y1'),r:(t,el)=>rStep(t+A('f1a'),el)},
+  {el:vPay,a:A('y1'),b:A('r1'),r:(t,el)=>rPay(t+A('y1'),el,A('y1'))},
+  {el:vRec,a:A('r1'),b:A('c1'),r:(t,el)=>rRec(t+A('r1'),el,A('r1'))},
+  {el:vCta,a:A('c1'),b:END+1,r:rCta},
+];
+const PAYA=A('y1');
+const PS=[A('f1a'),A('f2a'),A('f3a'),A('f4'),A('y1')];
+const NOCAP=['r1','c1'];
+/* captions */
+const capWords=[];
+S.forEach(s=>s.words.forEach((w,k)=>{const nx=s.words[k+1];capWords.push({w:w.w.replace(/[.,]$/,''),s:w.s,e:nx?nx.s:s.start+s.dur,seg:s.key,brk:/[.,!?]$/.test(w.w)});}));
+const chunks=[];let cur=[];
+capWords.forEach((w,i)=>{cur.push(w);const nx=capWords[i+1];if(cur.length>=3||w.brk||!nx||nx.seg!==w.seg){chunks.push(cur);cur=[];}});
+function renderBg(t){
+  st($('#b1'),{left:`${300+Math.sin(t*.35)*180}px`,top:`${200+Math.cos(t*.28)*160}px`});
+  st($('#b2'),{left:`${500+Math.cos(t*.3)*200}px`,top:`${1300+Math.sin(t*.4)*180}px`});
+  st($('#b3'),{left:`${100+Math.sin(t*.5+1)*120}px`,top:`${900+Math.cos(t*.45)*200}px`});
+  st($('#grid'),{transform:`translateY(${(t*30)%90}px)`});
+}
+const cuts=[...new Set([...VL.map(v=>v.a),...HL.map(h=>h.a)])].filter(x=>x>0);
+window.seek=function(t){
+  renderBg(t);
+  HL.forEach((h,i)=>{const b=i+1<HL.length?HL[i+1].a:END+1; const el=hlEls[i]; const vis=t>=h.a&&t<b; el.style.display=vis?'block':'none'; if(!vis)return;
+    if($('.h-l',el)) rise($('.h-l',el),t-h.a,i===0?-1:0,.25,16);
+    $$('.h-w',el).forEach(x=>{const at=+x.dataset.at; const p=i===0?1:eo5(P(t,Math.max(h.a,at-.06),.25)); st(x,{opacity:p,transform:`scale(${lerp(1.2,1,p)})`,filter:`blur(${(1-p)*10}px)`});});
+      });
+  VL.forEach(v=>{const vis=t>=v.a&&t<v.b; v.el.style.display=vis?'block':'none'; if(!vis)return; const lt=t-v.a;
+    if(v.a>0){const p=eo5(P(lt,0,.3)); st(v.el,{transform:`scale(${lerp(1.05,1,p)})`,opacity:p});} v.r(lt,v.el);});
+  [...$('#prog').children].forEach((s,i)=>{s.firstChild.style.width=`${clamp((t-PS[i])/(PS[i+1]-PS[i]))*100}%`;});
+  st($('#prog'),{opacity:t<PS[0]-.2?0:t<PS[0]+.2?eo(P(t,PS[0]-.2,.4)):(t>PS.at(-1)?1-eo(P(t,PS.at(-1),.3)):1)});
+  const cap=$('#cap'); const ch=chunks.find(c=>t>=c[0].s-.05&&t<c[c.length-1].e+.08);
+  if(!ch||NOCAP.includes(ch[0].seg)){cap.innerHTML='';} else {
+    const pin=eo5(P(t,ch[0].s-.05,.18));
+    cap.innerHTML=ch.map(w=>{const on=t>=w.s&&t<w.e+.05; return `<span style="color:${on?'#22E06F':'#fff'};transform:scale(${on?1.08:1})">${w.w}</span>`}).join(' ');
+    st(cap,{transform:`translateY(${(1-pin)*30}px) scale(${lerp(.9,1,pin)})`,opacity:pin});
+  }
+  let fl=0, wy=-2400; cuts.forEach(c=>{const d=Math.abs(t-c); if(d<.08) fl=Math.max(fl,(1-d/.08)*.3);});
+  const pw=PAYA; if(Math.abs(t-pw)<.21){wy=lerp(1920,-2400,eio((t-pw+.21)/.42));}
+  $('#flash').style.opacity=fl; $('#wipe').style.top=`${wy}px`;
+  return true;
+};
+window.__ready=Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode().catch(()=>0))]).then(()=>true);
+</script></body></html>
